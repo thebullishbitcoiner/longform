@@ -1,39 +1,58 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import Longform from '@/components/Longform';
 import { useNostr } from '@/contexts/NostrContext';
+import { safeReturnPath, waitForNostrExtension } from '@/nostr/session';
+
+/** Where to go after login, from `/?next=...` (set by AuthGuard). */
+function returnPathFromUrl(): string | null {
+  if (typeof window === 'undefined') return null;
+  return safeReturnPath(new URLSearchParams(window.location.search).get('next'));
+}
 
 export default function Home() {
-  const { isAuthenticated, checkAuthentication } = useNostr();
+  const { isAuthenticated, isAuthLoading, login } = useNostr();
   const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const router = useRouter();
+
+  // Once logged in (by clicking Login or a restored session), go back to the
+  // page that sent us here.
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const next = returnPathFromUrl();
+    if (next) router.replace(next);
+  }, [isAuthenticated, router]);
 
   const handleLogin = async () => {
     if (isLoggingIn) return;
-
-    // Request access to Nostr extension
-    if (!window.nostr) {
-      toast.error('Please install a Nostr extension (like nos2x, Alby, or similar) to login.');
-      return;
-    }
-
     setIsLoggingIn(true);
     try {
-      // The extension will prompt the user to authorize
-      await window.nostr.getPublicKey();
-      // Re-check authentication after user authorizes
-      const success = await checkAuthentication();
-      if (!success) {
-        toast.error('Login failed. Please try again.');
+      if (!(await waitForNostrExtension(1500))) {
+        toast.error('Please install a Nostr extension (like nos2x, Alby, or similar) to login.');
+        return;
       }
-    } catch (error) {
-      console.error('Failed to get public key:', error);
-      toast.error('Login was cancelled or failed. Please try again.');
+      const success = await login();
+      if (!success) {
+        toast.error('Login was cancelled or failed. Please try again.');
+      }
     } finally {
       setIsLoggingIn(false);
     }
   };
+
+  if (isAuthLoading) {
+    return (
+      <div className="loading-fullscreen">
+        <div className="loading-content">
+          <div className="loading-spinner"></div>
+          <p className="loading-text">Checking authentication...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!isAuthenticated) {
     return (

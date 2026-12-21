@@ -7,10 +7,17 @@ import { Nip07Signer } from '@/utils/nip07Signer';
 import { DEFAULT_RELAYS } from '@/config/relays';
 import { nostrDebug } from '@/nostr/debug';
 import { hexToNpub } from '@/utils/nostr';
+import {
+  SESSION_STORAGE_KEY,
+  clearSession,
+  loadSession,
+  saveSession,
+  waitForNostrExtension,
+  type SessionProfile,
+} from '@/nostr/session';
 
 const CONNECT_TIMEOUT_MS = 10000;
 const CONNECTION_POLL_MS = 30000;
-const AUTH_DEBOUNCE_MS = 1000;
 
 const uniqueRelays = (relays: string[]): string[] => {
   const seen = new Set<string>();
@@ -118,11 +125,15 @@ interface UserProfile {
 
 interface NostrContextType {
   ndk: NDK;
+  /** True until the first relay connection attempt finishes. */
   isLoading: boolean;
+  /** True while a saved session is being restored on page load. */
+  isAuthLoading: boolean;
   isConnected: boolean;
   isAuthenticated: boolean;
   currentUser: UserProfile | null;
-  checkAuthentication: () => Promise<boolean>;
+  /** Explicit login (user clicked Login): asks the extension, then saves the session. */
+  login: () => Promise<boolean>;
   refreshRelaySet: () => Promise<void>;
   logout: () => void;
 }
@@ -130,10 +141,11 @@ interface NostrContextType {
 const NostrContext = createContext<NostrContextType>({
   ndk: ndkInstance,
   isLoading: true,
+  isAuthLoading: true,
   isConnected: false,
   isAuthenticated: false,
   currentUser: null,
-  checkAuthentication: async () => false,
+  login: async () => false,
   refreshRelaySet: async () => {},
   logout: () => {}
 });
@@ -144,33 +156,43 @@ interface NostrProviderProps {
   children: ReactNode;
 }
 
+const PROFILE_FETCH_TIMEOUT_MS = 8000;
+
+function userFromSession(pubkey: string, profile?: SessionProfile): UserProfile {
+  return {
+    pubkey,
+    npub: hexToNpub(pubkey) ?? pubkey,
+    nip05: profile?.nip05,
+    name: profile?.name,
+    displayName: profile?.displayName,
+    picture: profile?.picture,
+  };
+}
+
 export function NostrProvider({ children }: NostrProviderProps) {
   const [ndk, setNdk] = useState(ndkInstance);
   const [isLoading, setIsLoading] = useState(true);
+  const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [isConnected, setIsConnected] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   
   const ndkRef = useRef(ndk);
-  const isAuthenticatedRef = useRef(isAuthenticated);
   const currentUserRef = useRef(currentUser);
   const relaySignatureRef = useRef(activeRelaySignature);
-  const authPromiseRef = useRef<Promise<boolean> | null>(null);
-  const lastAuthCheckRef = useRef<number>(0);
+  /** Bumped on every login/logout so stale async work can't resurrect an old session. */
+  const sessionGenerationRef = useRef(0);
+  const loginPromiseRef = useRef<Promise<boolean> | null>(null);
 
   useEffect(() => {
     ndkRef.current = ndk;
   }, [ndk]);
 
   useEffect(() => {
-    isAuthenticatedRef.current = isAuthenticated;
-  }, [isAuthenticated]);
-
-  useEffect(() => {
     currentUserRef.current = currentUser;
   }, [currentUser]);
 
-  const applyRelayPreferences = useCallback(async (pubkey: string, signer: Nip07Signer): Promise<NDK> => {
+  const applyRelayPreferences = useCallback(async (pubkey: string, signer?: Nip07Signer): Promise<NDK> => {
     let fromNetwork: string[] = [];
 
     try {
@@ -201,99 +223,136 @@ export function NostrProvider({ children }: NostrProviderProps) {
     return mergedNDK;
   }, []);
 
-  const logout = () => {
-    nostrDebug('🚪 Logging out user');
+  /** Refresh the profile in the background and keep the cached copy current. */
+  const refreshProfile = useCallback(async (pubkey: string, generation: number) => {
+    try {
+      const profile = await Promise.race([
+        ndkRef.current.getUser({ pubkey }).fetchProfile(),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), PROFILE_FETCH_TIMEOUT_MS)),
+      ]);
+      if (!profile || generation !== sessionGenerationRef.current) return;
+      const cached: SessionProfile = {
+        name: profile.name,
+        displayName: profile.displayName,
+        picture: profile.image ?? profile.picture,
+        nip05: profile.nip05,
+      };
+      setCurrentUser(userFromSession(pubkey, cached));
+      saveSession({ pubkey, method: 'nip07', profile: cached });
+    } catch (error) {
+      console.warn('Failed to refresh user profile:', error);
+    }
+  }, []);
+
+  /**
+   * Make `pubkey` the logged-in user: attach the extension signer, switch to
+   * their relays, mark authenticated, then refresh the profile in the background.
+   */
+  const establishSession = useCallback(
+    async (pubkey: string, profile: SessionProfile | undefined, generation: number): Promise<boolean> => {
+      setCurrentUser(userFromSession(pubkey, profile));
+
+      const signer = window.nostr ? new Nip07Signer(ndkRef.current) : undefined;
+      if (signer) ndkRef.current.signer = signer;
+
+      const effectiveNDK = await applyRelayPreferences(pubkey, signer);
+      if (generation !== sessionGenerationRef.current) return false;
+      if (signer) effectiveNDK.signer = signer;
+
+      setIsAuthenticated(true);
+      void refreshProfile(pubkey, generation);
+      return true;
+    },
+    [applyRelayPreferences, refreshProfile]
+  );
+
+  const resetAuthState = useCallback(() => {
     setIsAuthenticated(false);
     setCurrentUser(null);
     ndkRef.current.signer = undefined;
-  };
+  }, []);
 
-  const checkAuthentication = useCallback(async (): Promise<boolean> => {
-    if (authPromiseRef.current) {
-      nostrDebug('🔐 Authentication check already in progress; returning same promise');
-      return authPromiseRef.current;
-    }
+  const logout = useCallback(() => {
+    nostrDebug('🚪 Logging out user');
+    sessionGenerationRef.current++;
+    clearSession();
+    resetAuthState();
+    setIsAuthLoading(false);
+  }, [resetAuthState]);
 
-    const now = Date.now();
-    const timeSinceLastCheck = now - lastAuthCheckRef.current;
-    if (timeSinceLastCheck < AUTH_DEBOUNCE_MS) {
-      nostrDebug(`🔐 Authentication check debounced (${timeSinceLastCheck}ms since last check)`);
-      return isAuthenticatedRef.current;
-    }
+  const login = useCallback(async (): Promise<boolean> => {
+    if (loginPromiseRef.current) return loginPromiseRef.current;
 
-    lastAuthCheckRef.current = now;
-    const authPromise = (async () => {
+    const promise = (async () => {
+      const generation = ++sessionGenerationRef.current;
       try {
-        if (!window.nostr) {
-          nostrDebug('❌ window.nostr not available - Please install a Nostr extension');
-          setIsAuthenticated(false);
-          setCurrentUser(null);
-          return false;
-        }
-        
-        nostrDebug('✅ window.nostr is available, proceeding with authentication');
+        if (!(await waitForNostrExtension(1500))) return false;
+        // Prompts the extension for permission on first use.
+        const pubkey = await window.nostr!.getPublicKey();
+        if (!pubkey || generation !== sessionGenerationRef.current) return false;
 
-        nostrDebug('🔐 Getting public key from Nostr extension...');
-        const pubkey = await window.nostr.getPublicKey();
-        nostrDebug('🔐 Retrieved pubkey:', pubkey ? `${pubkey.slice(0, 8)}...` : 'null');
-        
-        if (!pubkey) {
-          nostrDebug('❌ No user found - Authentication failed');
-          setIsAuthenticated(false);
-          setCurrentUser(null);
-          return false;
-        }
-
-        const npub = hexToNpub(pubkey) ?? pubkey;
-
-        if (isAuthenticatedRef.current && currentUserRef.current?.pubkey === pubkey) {
-          nostrDebug('🔐 User already authenticated, skipping duplicate check');
-          return true;
-        }
-        
-        nostrDebug('🔐 Authentication check - User public key:', npub);
-
-        const signer = new Nip07Signer(ndkRef.current);
-        ndkRef.current.signer = signer;
-
-        const effectiveNDK = await applyRelayPreferences(pubkey, signer);
-        effectiveNDK.signer = signer;
-
-        try {
-          const ndkUser = effectiveNDK.getUser({ pubkey });
-          const profile = await ndkUser.fetchProfile();
-          
-          const userProfile: UserProfile = {
-            pubkey,
-            npub,
-            nip05: profile?.nip05,
-            name: profile?.name,
-            displayName: profile?.displayName,
-            picture: profile?.image,
-          };
-          
-          nostrDebug('👤 Cached user profile:', userProfile);
-          setCurrentUser(userProfile);
-        } catch (profileError) {
-          console.warn('⚠️ Failed to fetch user profile, using basic info:', profileError);
-          setCurrentUser({ pubkey, npub });
-        }
-        
-        setIsAuthenticated(true);
-        return true;
+        saveSession({ pubkey, method: 'nip07' });
+        return await establishSession(pubkey, undefined, generation);
       } catch (error) {
-        console.error('NDK Provider: Error checking authentication:', error);
-        setIsAuthenticated(false);
-        setCurrentUser(null);
+        console.error('Login failed:', error);
+        if (generation === sessionGenerationRef.current) {
+          clearSession();
+          resetAuthState();
+        }
         return false;
       } finally {
-        authPromiseRef.current = null;
+        loginPromiseRef.current = null;
+        // A login supersedes any restore that was still running.
+        setIsAuthLoading(false);
       }
     })();
 
-    authPromiseRef.current = authPromise;
-    return authPromise;
-  }, [applyRelayPreferences]);
+    loginPromiseRef.current = promise;
+    return promise;
+  }, [establishSession, resetAuthState]);
+
+  /**
+   * Restore a saved session on page load without prompting. Visitors who never
+   * logged in (or logged out) are left alone: no surprise extension prompt.
+   */
+  const restoreSession = useCallback(async () => {
+    const session = loadSession();
+    if (!session) {
+      setIsAuthLoading(false);
+      return;
+    }
+
+    const generation = ++sessionGenerationRef.current;
+    // Show who's logged in right away from the cached profile.
+    setCurrentUser(userFromSession(session.pubkey, session.profile));
+
+    try {
+      const hasExtension = await waitForNostrExtension(3000);
+      if (generation !== sessionGenerationRef.current) return;
+
+      let pubkey = session.pubkey;
+      let profile = session.profile;
+      if (hasExtension) {
+        // Extensions return the key without a prompt once the site is approved.
+        const extensionPubkey = await window.nostr!.getPublicKey().catch(() => null);
+        if (generation !== sessionGenerationRef.current) return;
+        if (extensionPubkey && extensionPubkey !== session.pubkey) {
+          // The extension switched accounts since last visit: follow it.
+          pubkey = extensionPubkey;
+          profile = undefined;
+          saveSession({ pubkey, method: 'nip07' });
+        }
+      } else {
+        console.warn('Nostr extension not detected; restored session without a signer.');
+      }
+
+      await establishSession(pubkey, profile, generation);
+    } catch (error) {
+      console.error('Failed to restore session:', error);
+    } finally {
+      if (generation === sessionGenerationRef.current) setIsAuthLoading(false);
+    }
+  }, [establishSession]);
 
   /** Re-reads the current user's NIP-65 relay list and reconnects — used after publishing a new list. */
   const refreshRelaySet = useCallback(async (): Promise<void> => {
@@ -321,29 +380,37 @@ export function NostrProvider({ children }: NostrProviderProps) {
       }
     };
 
-    const initializeAuth = async () => {
-      try {
-        nostrDebug('NDK Provider: Checking authentication on initialization...');
-        const authResult = await checkAuthentication();
-        nostrDebug('NDK Provider: Authentication result:', authResult);
-      } catch (error) {
-        console.error('NDK Provider: Error checking authentication on init:', error);
-      }
-    };
-
     checkConnection();
-    initializeAuth();
+    void restoreSession();
 
     const interval = setInterval(checkConnection, CONNECTION_POLL_MS);
 
     return () => {
       clearInterval(interval);
     };
-  }, [checkAuthentication]);
+  }, [restoreSession]);
+
+  // Keep tabs in sync: logging in or out in one tab applies to the others.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== SESSION_STORAGE_KEY) return;
+      const session = loadSession();
+      const current = currentUserRef.current?.pubkey;
+      if (!session && current) {
+        sessionGenerationRef.current++;
+        resetAuthState();
+      } else if (session && session.pubkey !== current) {
+        const generation = ++sessionGenerationRef.current;
+        void establishSession(session.pubkey, session.profile, generation);
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [establishSession, resetAuthState]);
 
   return (
-    <NostrContext.Provider value={{ ndk, isLoading, isConnected, isAuthenticated, currentUser, checkAuthentication, refreshRelaySet, logout }}>
+    <NostrContext.Provider value={{ ndk, isLoading, isAuthLoading, isConnected, isAuthenticated, currentUser, login, refreshRelaySet, logout }}>
       {children}
     </NostrContext.Provider>
   );
-} 
+}
