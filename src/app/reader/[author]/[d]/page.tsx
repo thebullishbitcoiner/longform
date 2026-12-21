@@ -56,7 +56,7 @@ const createStandaloneNDK = () => {
 export default function BlogPost() {
   // App + identity context
   const params = useParams();
-  const { addPost, markPostAsRead, getAuthorProfile, fetchProfileOnce, updateAuthorProfile, getPostByAuthorAndD } = useBlog();
+  const { addPost, markPostAsRead, getAuthorProfile, fetchProfileOnce, updateAuthorProfile, getPostByAuthorAndD, isBookmarked, toggleBookmark } = useBlog();
   const { ndk: contextNdk, isAuthenticated, currentUser } = useNostr();
   const { getHighlightsForPost, addHighlight } = useHighlights();
 
@@ -934,6 +934,14 @@ export default function BlogPost() {
       isSubmittingRepost={isSubmittingRepost}
       onZapIconClick={handleZapIconClick}
       isZapping={isZapping}
+      isBookmarked={isBookmarked(post)}
+      onBookmarkClick={() => {
+        if (!isAuthenticated) {
+          toast.error('Please log in to save articles for later.');
+          return;
+        }
+        toggleBookmark(post);
+      }}
     />
   );
 

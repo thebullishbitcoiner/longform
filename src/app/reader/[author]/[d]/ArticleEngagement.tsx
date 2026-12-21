@@ -1,5 +1,6 @@
 import React from 'react';
-import { ArrowPathIcon, BoltIcon, ChatBubbleLeftIcon, HeartIcon } from '@heroicons/react/24/outline';
+import { ArrowPathIcon, BoltIcon, BookmarkIcon, ChatBubbleLeftIcon, HeartIcon } from '@heroicons/react/24/outline';
+import { BookmarkIcon as BookmarkSolidIcon } from '@heroicons/react/24/solid';
 import styles from './page.module.css';
 
 interface ArticleEngagementProps {
@@ -18,6 +19,8 @@ interface ArticleEngagementProps {
   isSubmittingRepost: boolean;
   onZapIconClick: () => void;
   isZapping: boolean;
+  isBookmarked: boolean;
+  onBookmarkClick: () => void;
 }
 
 export default function ArticleEngagement({
@@ -36,7 +39,10 @@ export default function ArticleEngagement({
   isSubmittingRepost,
   onZapIconClick,
   isZapping,
+  isBookmarked,
+  onBookmarkClick,
 }: ArticleEngagementProps) {
+  const BookmarkGlyph = isBookmarked ? BookmarkSolidIcon : BookmarkIcon;
   return (
     <>
       <div className={styles.statsSection}>
@@ -76,6 +82,13 @@ export default function ArticleEngagement({
           onClick={isSubmittingRepost ? undefined : onRepostIconClick}
           role="button"
           aria-label="Repost"
+        />
+        <BookmarkGlyph
+          className={`${styles.actionIcon} ${isBookmarked ? styles.actionIconActive : ''}`}
+          onClick={onBookmarkClick}
+          role="button"
+          aria-pressed={isBookmarked}
+          aria-label={isBookmarked ? 'Remove from saved' : 'Save for later'}
         />
       </div>
     </>

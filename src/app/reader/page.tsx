@@ -8,6 +8,8 @@ import styles from './page.module.css';
 import { motion, useMotionValue, useTransform, useAnimation, PanInfo } from 'framer-motion';
 import NDK from '@nostr-dev-kit/ndk';
 import { NDKRelaySet, NDKSubscription, type NDKEvent } from '@nostr-dev-kit/ndk';
+import { BookmarkIcon } from '@heroicons/react/24/outline';
+import { BookmarkIcon as BookmarkSolidIcon } from '@heroicons/react/24/solid';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { useRouter } from 'next/navigation';
 import { generateNip05Url, getUserIdentifier } from '@/utils/nostr';
@@ -18,12 +20,32 @@ import { KIND_CONTACT_LIST, KIND_LONGFORM_ARTICLE } from '@/nostr/kinds';
 import { getTagValue, getTagValues } from '@/utils/nostrTags';
 import { fetchEventsBounded } from '@/utils/ndkFetch';
 import { fetchWriteRelaysForAuthors, planOutboxRelays } from '@/nostr/outboxFeed';
+import { articleBookmarkCoordinate } from '@/nostr/bookmarks';
 import { nostrDebug } from '@/nostr/debug';
 
 const PAGE_SIZE = 21;
 
+type ReaderFilter = 'all' | 'read' | 'unread' | 'saved';
+
+function eventToBlogPost(event: NDKEvent): BlogPost {
+  return {
+    id: event.id,
+    pubkey: event.pubkey,
+    created_at: event.created_at,
+    content: event.content,
+    title: getTagValue(event.tags, 'title') || 'Untitled',
+    summary: getTagValue(event.tags, 'summary') || '',
+    published_at: parseInt(getTagValue(event.tags, 'published_at') || event.created_at.toString()),
+    image: getTagValue(event.tags, 'image'),
+    tags: getTagValues(event.tags, 't'),
+    dTag: getTagValue(event.tags, 'd'),
+    client: getTagValue(event.tags, 'client'),
+  };
+}
+
 const PostCard = memo(({ post, onClick, onHover, ndk }: { post: BlogPost; onClick: (post: BlogPost) => void; onHover: (post: BlogPost) => void; ndk: NDK }) => {
-  const { isPostRead, markPostAsRead, markPostAsUnread, getAuthorProfile } = useBlog();
+  const { isPostRead, markPostAsRead, markPostAsUnread, getAuthorProfile, isBookmarked, toggleBookmark } = useBlog();
+  const saved = isBookmarked(post);
   const x = useMotionValue(0);
   const controls = useAnimation();
 
@@ -192,6 +214,20 @@ const PostCard = memo(({ post, onClick, onHover, ndk }: { post: BlogPost; onClic
             )}
           </div>
         </a>
+        <button
+          type="button"
+          className={`${styles.bookmarkButton} ${saved ? styles.bookmarkButtonActive : ''}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleBookmark(post);
+          }}
+          onPointerDownCapture={(e) => e.stopPropagation()}
+          aria-pressed={saved}
+          aria-label={saved ? 'Remove from saved' : 'Save for later'}
+          title={saved ? 'Remove from saved' : 'Save for later'}
+        >
+          {saved ? <BookmarkSolidIcon /> : <BookmarkIcon />}
+        </button>
       </motion.div>
     </div>
   );
@@ -268,12 +304,12 @@ export default function ReaderPage() {
   }, []);
 
   const { ndk, isLoading, isAuthenticated, isConnected } = useNostr();
-  const { getSortedPosts, addPost, clearPosts, isPostRead, fetchProfileOnce } = useBlog();
+  const { getSortedPosts, addPost, clearPosts, isPostRead, fetchProfileOnce, isBookmarked, bookmarkedArticles } = useBlog();
   const router = useRouter();
   
   // Declare all state variables first
   const [follows, setFollows] = useState<string[]>([]);
-  const [filter, setFilter] = useState<'all' | 'read' | 'unread'>('all');
+  const [filter, setFilter] = useState<ReaderFilter>('all');
   const [isLoadingFollows, setIsLoadingFollows] = useState(false);
   const [isLoadingPosts, setIsLoadingPosts] = useState(false);
   const [renderError, setRenderError] = useState<string | null>(null);
@@ -283,16 +319,24 @@ export default function ReaderPage() {
   // Now we can use the state variables in useMemo
   const sortedPosts = getSortedPosts();
   
-  // Direct filtering and limiting - only process what we need
-  const filteredPosts = useMemo(() => {
-    // Only recalculate if we have posts and follows
-    if (sortedPosts.length === 0 || follows.length === 0) {
-      return [];
+  // Every post matching the current filter (the grid renders the first postsToShow).
+  const totalAvailablePosts = useMemo(() => {
+    if (filter === 'saved') {
+      // Saved articles come from anyone, not just follows. Keep the newest
+      // version of each article if several edits are cached.
+      const newest = new Map<string, BlogPost>();
+      for (const post of sortedPosts) {
+        if (!isBookmarked(post)) continue;
+        const key = articleBookmarkCoordinate(post) ?? post.id;
+        const prev = newest.get(key);
+        if (!prev || post.created_at > prev.created_at) newest.set(key, post);
+      }
+      return sortedPosts.filter((post) => newest.get(articleBookmarkCoordinate(post) ?? post.id) === post);
     }
-    
-    const postsFromFollows = sortedPosts.filter(post => follows.includes(post.pubkey));
-    
-    const filteredByReadStatus = postsFromFollows.filter(post => {
+
+    if (follows.length === 0) return [];
+    return sortedPosts.filter((post) => {
+      if (!follows.includes(post.pubkey)) return false;
       switch (filter) {
         case 'read':
           return isPostRead(post.id);
@@ -302,12 +346,12 @@ export default function ReaderPage() {
           return true;
       }
     });
-    
-    // Only take the first postsToShow posts
-    const limited = filteredByReadStatus.slice(0, postsToShow);
-    
-    return limited;
-  }, [sortedPosts, follows, filter, isPostRead, postsToShow]);
+  }, [sortedPosts, follows, filter, isPostRead, isBookmarked]);
+
+  const filteredPosts = useMemo(
+    () => totalAvailablePosts.slice(0, postsToShow),
+    [totalAvailablePosts, postsToShow]
+  );
 
   // Create columns for masonry layout
   const columns = useMemo(() => {
@@ -329,21 +373,6 @@ export default function ReaderPage() {
     return cols;
   }, [filteredPosts]);
   
-  // Calculate total available for load more button (separate from rendering)
-  const totalAvailablePosts = useMemo(() => {
-    const postsFromFollows = sortedPosts.filter(post => follows.includes(post.pubkey));
-    return postsFromFollows.filter(post => {
-      switch (filter) {
-        case 'read':
-          return isPostRead(post.id);
-        case 'unread':
-          return !isPostRead(post.id);
-        default:
-          return true;
-      }
-    });
-  }, [sortedPosts, follows, filter, isPostRead]);
-
   const totalAvailableCount = totalAvailablePosts.length;
   const hasMorePosts = totalAvailableCount > postsToShow;
 
@@ -519,28 +548,7 @@ export default function ReaderPage() {
     }
 
     try {
-      const title = getTagValue(event.tags, 'title') || 'Untitled';
-      const summary = getTagValue(event.tags, 'summary') || '';
-      const published_at = parseInt(getTagValue(event.tags, 'published_at') || event.created_at.toString());
-      const image = getTagValue(event.tags, 'image');
-      const tags = getTagValues(event.tags, 't');
-      const dTag = getTagValue(event.tags, 'd');
-      const client = getTagValue(event.tags, 'client');
-
-      const post: BlogPost = {
-        id: event.id,
-        pubkey: event.pubkey,
-        created_at: event.created_at,
-        content: event.content,
-        title,
-        summary,
-        published_at,
-        image,
-        tags,
-        dTag,
-        client
-      };
-      addPost(post);
+      addPost(eventToBlogPost(event));
       if (!isNavigating) {
         fetchProfileOnce(event.pubkey, async () => {
           const user = ndk.getUser({ pubkey: event.pubkey });
@@ -673,6 +681,77 @@ export default function ReaderPage() {
     };
   }, [stopFeedSubscriptions]);
 
+  // Saved tab: fetch bookmarked articles that aren't cached yet (e.g. from
+  // authors the user doesn't follow), from their authors' relays too.
+  const requestedSavedRef = useRef(new Set<string>());
+  useEffect(() => {
+    if (filter !== 'saved' || !ndk || !isConnected) return;
+
+    const cachedCoordinates = new Set<string>();
+    const cachedIds = new Set<string>();
+    for (const post of sortedPosts) {
+      cachedIds.add(post.id);
+      const coordinate = articleBookmarkCoordinate(post);
+      if (coordinate) cachedCoordinates.add(coordinate);
+    }
+
+    const dTagsByAuthor = new Map<string, string[]>();
+    for (const coordinate of bookmarkedArticles.coordinates) {
+      if (cachedCoordinates.has(coordinate) || requestedSavedRef.current.has(coordinate)) continue;
+      const [, author, ...rest] = coordinate.split(':');
+      const dTag = rest.join(':');
+      if (!/^[0-9a-f]{64}$/i.test(author ?? '')) continue;
+      requestedSavedRef.current.add(coordinate);
+      dTagsByAuthor.set(author, [...(dTagsByAuthor.get(author) ?? []), dTag]);
+    }
+    const missingIds = [...bookmarkedArticles.eventIds].filter(
+      (id) => !cachedIds.has(id) && !requestedSavedRef.current.has(id)
+    );
+    missingIds.forEach((id) => requestedSavedRef.current.add(id));
+
+    if (dTagsByAuthor.size === 0 && missingIds.length === 0) return;
+
+    void (async () => {
+      setIsLoadingPosts(true);
+      try {
+        const authors = [...dTagsByAuthor.keys()];
+        const writeRelays = authors.length > 0 ? await fetchWriteRelaysForAuthors(ndk, authors) : new Map();
+        const poolUrls = ndk.pool.connectedRelays().map((r) => r.url);
+        const extra = [...planOutboxRelays(writeRelays, poolUrls, 8).keys()];
+        const relaySet = NDKRelaySet.fromRelayUrls([...poolUrls, ...extra], ndk);
+
+        const filters = [
+          ...[...dTagsByAuthor].map(([author, dTags]) => ({
+            kinds: [KIND_LONGFORM_ARTICLE],
+            authors: [author],
+            '#d': dTags,
+          })),
+          ...(missingIds.length > 0 ? [{ kinds: [KIND_LONGFORM_ARTICLE], ids: missingIds }] : []),
+        ];
+        const events = await fetchEventsBounded(ndk, filters, { closeOnEose: true, groupable: false }, relaySet);
+        for (const event of events) {
+          addPost(eventToBlogPost(event));
+          fetchProfileOnce(event.pubkey, async () => {
+            const profile = await ndk.getUser({ pubkey: event.pubkey }).fetchProfile();
+            return profile
+              ? {
+                  name: profile.name,
+                  displayName: profile.displayName,
+                  nip05: profile.nip05,
+                  image: profile.image,
+                  picture: profile.picture,
+                }
+              : null;
+          });
+        }
+      } catch (e) {
+        nostrDebug('[reader] fetching saved articles failed', e);
+      } finally {
+        setIsLoadingPosts(false);
+      }
+    })();
+  }, [filter, ndk, isConnected, sortedPosts, bookmarkedArticles, addPost, fetchProfileOnce]);
+
   // Reset navigation state when returning to reader page
   useEffect(() => {
     const handleRouteChange = () => {
@@ -769,10 +848,20 @@ export default function ReaderPage() {
                 >
                   Read
                 </button>
+                <button
+                  onClick={() => setFilter('saved')}
+                  className={`${styles.filterButton} ${filter === 'saved' ? styles.filterButtonActive : ''}`}
+                >
+                  Saved
+                </button>
               </div>
             </div>
             <div className={styles.postsGrid}>
-               {filteredPosts.length === 0 && follows.length === 0 ? (
+               {filteredPosts.length === 0 && filter === 'saved' ? (
+                 <div className={styles.emptyState}>
+                   No saved articles yet. Tap the bookmark on any article to save it for later.
+                 </div>
+               ) : filteredPosts.length === 0 && follows.length === 0 ? (
                  <div className={styles.emptyState}>
                    You don&apos;t follow anyone yet. Follow some people on Nostr to see their longform posts here!
                  </div>

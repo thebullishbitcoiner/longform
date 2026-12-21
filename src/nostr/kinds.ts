@@ -58,6 +58,9 @@ export const KIND_DRAFT_WRAP = 31234;
  */
 export const KIND_PREFERRED_RELAYS = 10013;
 
+/** NIP-51 "Bookmarks" — a user's bookmark list (Longform uses it for read later) */
+export const KIND_BOOKMARK_LIST = 10003;
+
 /** NIP-51 "Emojis" — a user's personal custom emoji list */
 export const KIND_EMOJI_LIST = 10030;
 

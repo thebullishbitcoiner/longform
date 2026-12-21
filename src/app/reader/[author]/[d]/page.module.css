@@ -589,6 +589,10 @@
   transform: scale(0.95);
 }
 
+.actionIconActive {
+  color: #a78bfa;
+}
+
 .actionIconLoading {
   opacity: 0.6;
   animation: pulse 1s ease-in-out infinite;

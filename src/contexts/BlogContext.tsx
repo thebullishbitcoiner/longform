@@ -4,6 +4,7 @@ import { createContext, useContext, useState, ReactNode, useEffect, useRef } fro
 import { safeSetItem, STORAGE_KEYS } from '@/utils/storage';
 import { useNostr } from '@/contexts/NostrContext';
 import { useReadStateSync } from '@/hooks/useReadStateSync';
+import { useBookmarks } from '@/hooks/useBookmarks';
 import type { AuthorProfile, BlogPost } from '@/types/content';
 
 export type { AuthorProfile, BlogPost };
@@ -21,6 +22,10 @@ export type BlogContextType = {
   isPostRead: (id: string) => boolean;
   markPostAsRead: (id: string) => void;
   markPostAsUnread: (id: string) => void;
+  /** NIP-51 bookmarks ("read later") */
+  isBookmarked: (post: BlogPost) => boolean;
+  toggleBookmark: (post: BlogPost) => void;
+  bookmarkedArticles: { coordinates: Set<string>; eventIds: Set<string> };
   clearPosts: () => void;
   getAuthorProfile: (pubkey: string) => AuthorProfile | undefined;
   isProfileFetched: (pubkey: string) => boolean;
@@ -39,6 +44,9 @@ const BlogContext = createContext<BlogContextType>({
   isPostRead: () => false,
   markPostAsRead: () => {},
   markPostAsUnread: () => {},
+  isBookmarked: () => false,
+  toggleBookmark: () => {},
+  bookmarkedArticles: { coordinates: new Set(), eventIds: new Set() },
   clearPosts: () => {},
   getAuthorProfile: () => undefined,
   isProfileFetched: () => false,
@@ -68,6 +76,13 @@ export function BlogProvider({ children }: BlogProviderProps) {
   });
 
   const { readPosts, markPostAsRead, markPostAsUnread } = useReadStateSync({
+    ndk,
+    isAuthenticated,
+    isConnected,
+    pubkey: currentUser?.pubkey,
+  });
+
+  const { isBookmarked, toggleBookmark, bookmarkedArticles } = useBookmarks({
     ndk,
     isAuthenticated,
     isConnected,
@@ -213,6 +228,9 @@ export function BlogProvider({ children }: BlogProviderProps) {
       isPostRead,
       markPostAsRead,
       markPostAsUnread,
+      isBookmarked,
+      toggleBookmark,
+      bookmarkedArticles,
       clearPosts: clearPostsRef.current,
       getAuthorProfile,
       isProfileFetched,
