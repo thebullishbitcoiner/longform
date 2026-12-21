@@ -37,6 +37,8 @@ export default function RemoteSignerLogin({ onClose }: { onClose: () => void }) 
   const [authUrl, setAuthUrl] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const closedRef = useRef(false);
+  /** Bunker secrets are usually single-use, so never send the same link twice at once. */
+  const connectingRef = useRef(false);
 
   const finish = useCallback(
     async (signer: Nip46AppSigner) => {
@@ -83,7 +85,8 @@ export default function RemoteSignerLogin({ onClose }: { onClose: () => void }) 
   const qr = useMemo(() => (pairing ? qrDataUrl(pairing.uri) : null), [pairing]);
 
   const connectBunker = async () => {
-    if (status === 'waiting' || status === 'finishing') return;
+    if (connectingRef.current) return;
+    connectingRef.current = true;
     setError(null);
     setAuthUrl(null);
     setStatus('waiting');
@@ -94,6 +97,8 @@ export default function RemoteSignerLogin({ onClose }: { onClose: () => void }) 
       if (closedRef.current) return;
       setStatus('error');
       setError(errorMessage(e));
+    } finally {
+      connectingRef.current = false;
     }
   };
 

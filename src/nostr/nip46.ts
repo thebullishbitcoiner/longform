@@ -170,22 +170,106 @@ export type ConnectOptions = {
   onAuthUrl?: (url: string) => void;
 };
 
-/** Pair using a bunker:// link pasted by the user. */
-export async function connectWithBunkerUri(uri: string, opts: ConnectOptions = {}): Promise<Nip46AppSigner> {
+export type ParsedBunkerUri = {
+  /** Remote signer's pubkey (the link's host). */
+  bunkerPubkey: string;
+  relays: string[];
+  secret: string | null;
+};
+
+/**
+ * Parse a bunker:// link. Query values are decoded with decodeURIComponent,
+ * not URLSearchParams, which would turn a "+" in the secret into a space and
+ * make the signer reject it as invalid.
+ */
+export function parseBunkerUri(uri: string): ParsedBunkerUri {
   const trimmed = uri.trim();
-  if (!trimmed.startsWith('bunker://')) {
-    throw new Error('That doesn\'t look like a bunker:// link.');
+  const match = /^bunker:\/\/([0-9a-f]{64})\/?(?:\?(.*))?$/i.exec(trimmed);
+  if (!match) {
+    throw new Error("That doesn't look like a bunker:// link. Copy the full link from your signer.");
   }
-  const url = new URL(trimmed);
-  if (url.searchParams.getAll('relay').length === 0) {
+  const relays: string[] = [];
+  let secret: string | null = null;
+  for (const part of (match[2] ?? '').split('&')) {
+    if (!part) continue;
+    const eq = part.indexOf('=');
+    const key = eq === -1 ? part : part.slice(0, eq);
+    let value = eq === -1 ? '' : part.slice(eq + 1);
+    try {
+      value = decodeURIComponent(value);
+    } catch {
+      /* keep the raw value */
+    }
+    if (key === 'relay' && value) relays.push(value);
+    else if (key === 'secret' && value) secret = value;
+  }
+  if (relays.length === 0) {
     throw new Error('The bunker link has no relay. Copy the full link from your signer.');
   }
+  return { bunkerPubkey: match[1].toLowerCase(), relays: [...new Set(relays)], secret };
+}
 
-  const inner = NDKNip46Signer.bunker(rpcNdk(), trimmed);
-  if (opts.onAuthUrl) inner.on('authUrl', opts.onAuthUrl);
+type RpcResponse = { result?: string; error?: string };
+
+/** Send one NIP-46 request through NDK's RPC layer and wait for the reply. */
+function rpcRequest(inner: NDKNip46Signer, method: string, params: string[], ms: number, timeoutMessage: string): Promise<RpcResponse> {
+  return withTimeout(
+    new Promise<RpcResponse>((resolve, reject) => {
+      inner.rpc
+        .sendRequest(inner.bunkerPubkey!, method, params, 24133, (response: RpcResponse) => resolve(response))
+        .catch(reject);
+    }),
+    ms,
+    timeoutMessage
+  );
+}
+
+/** Turn a signer's connect error into something actionable. */
+function explainConnectError(error: string | undefined): Error {
+  const text = (error ?? '').trim();
+  if (/secret/i.test(text)) {
+    return new Error(
+      `Your signer rejected the link (“${text}”). Bunker links usually work only once and may expire after a few minutes. Create a new link in your signer and paste it here.`
+    );
+  }
+  return new Error(text ? `Your signer refused the connection: ${text}` : 'Your signer refused the connection.');
+}
+
+/**
+ * Pair using a bunker:// link pasted by the user. Sends `connect` the way
+ * NIP-46 specifies, [remote-signer-pubkey, secret, perms], instead of NDK
+ * 2.14's [user-pubkey-or-empty, secret], which strict signers reject.
+ */
+export async function connectWithBunkerUri(uri: string, opts: ConnectOptions = {}): Promise<Nip46AppSigner> {
+  const { bunkerPubkey, relays, secret } = parseBunkerUri(uri);
+
+  const inner = new NDKNip46Signer(rpcNdk(), false, undefined, relays);
+  inner.bunkerPubkey = bunkerPubkey;
+  inner.secret = secret;
+  inner.rpc.on('authUrl', (url: string) => opts.onAuthUrl?.(url));
+
   try {
-    const user = await withTimeout(inner.blockUntilReady(), CONNECT_TIMEOUT_MS, 'Timed out waiting for your signer to approve the connection.');
-    return new Nip46AppSigner(inner, user.pubkey);
+    await withTimeout(startListening(inner), LISTEN_TIMEOUT_MS, "Could not reach your signer's relay.");
+
+    const connect = await rpcRequest(
+      inner,
+      'connect',
+      [bunkerPubkey, secret ?? '', REQUESTED_PERMS],
+      CONNECT_TIMEOUT_MS,
+      'Timed out waiting for your signer to approve the connection.'
+    );
+    // Signers answer "ack", or echo the secret back.
+    if (connect.error || (connect.result !== 'ack' && connect.result !== secret)) {
+      throw explainConnectError(connect.error ?? connect.result);
+    }
+
+    const pubkeyResponse = await rpcRequest(inner, 'get_public_key', [], REQUEST_TIMEOUT_MS, 'Your signer did not share your public key.');
+    const pubkey = pubkeyResponse.result ?? '';
+    if (pubkeyResponse.error || !/^[0-9a-f]{64}$/i.test(pubkey)) {
+      throw new Error(pubkeyResponse.error || 'Your signer returned an invalid public key.');
+    }
+    inner.userPubkey = pubkey;
+    return new Nip46AppSigner(inner, pubkey);
   } catch (error) {
     shutdown(inner);
     throw error;
