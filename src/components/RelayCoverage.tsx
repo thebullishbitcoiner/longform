@@ -20,14 +20,17 @@ export default function RelayCoverage() {
   const [checking, setChecking] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [lastResult, setLastResult] = useState<string | null>(null);
+  const [checkFailed, setCheckFailed] = useState(false);
 
   const check = useCallback(async () => {
     if (!pubkey) return;
     setChecking(true);
+    setCheckFailed(false);
     try {
       setReport(await checkArticleCoverage(ndk, pubkey));
     } catch (error) {
       console.error('[rebroadcast] coverage check failed', error);
+      setCheckFailed(true);
     } finally {
       setChecking(false);
     }
@@ -37,7 +40,18 @@ export default function RelayCoverage() {
     void check();
   }, [check]);
 
-  if (!pubkey || (!report && !checking)) return null;
+  if (!pubkey) return null;
+
+  if (checkFailed && !report) {
+    return (
+      <div className={styles.note}>
+        Couldn&apos;t check which of your relays have your articles.{' '}
+        <button className={styles.linkButton} onClick={() => void check()}>
+          Try again
+        </button>
+      </div>
+    );
+  }
 
   if (checking && !report) {
     return <div className={styles.note}>Checking which of your relays have your articles…</div>;

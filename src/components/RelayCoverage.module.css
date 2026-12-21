@@ -74,3 +74,13 @@
   font-size: 0.75rem;
   color: rgb(113 113 122);
 }
+
+.linkButton {
+  padding: 0;
+  background: none;
+  border: none;
+  color: #a78bfa;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

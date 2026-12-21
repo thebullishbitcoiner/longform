@@ -1159,33 +1159,22 @@ export default function ProfilePage() {
                       className={styles.contextMenuButton}
                       onClick={(e) => openPostContextMenu(e, post.id)}
                       data-context-menu
+                      aria-label={`More options for ${post.title}`}
                     >
                       <EllipsisVerticalIcon className={styles.contextMenuIcon} />
                     </button>
                   </div>
-                  <div className={styles.postByline}>
-                    <div className={styles.postAvatar}>
-                      {profile.picture ? (
-                        <Image
-                          src={profile.picture}
-                          alt={displayName}
-                          width={24}
-                          height={24}
-                          unoptimized
-                          className={styles.postAvatarImage}
-                        />
-                      ) : (
-                        <UserIcon className={styles.postAvatarPlaceholder} />
-                      )}
-                    </div>
-                    <span className={styles.postAuthorName}>{displayName}</span>
-                  </div>
+                  {/* No author byline: every post on a profile is by this author. */}
                   <h3 className={styles.postTitle}>{post.title}</h3>
                   {post.summary && (
                     <p className={styles.postSummary}>{post.summary}</p>
                   )}
-                  <time className={styles.postDate}>
-                    {new Date(post.published_at).toLocaleDateString()}
+                  <time className={styles.postDate} dateTime={new Date(post.published_at).toISOString()}>
+                    {new Date(post.published_at).toLocaleDateString(undefined, {
+                      month: 'short',
+                      day: 'numeric',
+                      year: 'numeric',
+                    })}
                   </time>
                 </div>
               </Link>
