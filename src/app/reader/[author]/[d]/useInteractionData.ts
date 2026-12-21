@@ -494,6 +494,11 @@ export function useInteractionData({
     [enrichProfile, getArticleCoordinate, ndk]
   );
 
+  /** Drop the cached repost list so the next open re-fetches (e.g. after the user reposts). */
+  const invalidateRepostCache = useCallback((targetPostId: string) => {
+    repostDataCacheRef.current.delete(targetPostId);
+  }, []);
+
   const fetchRepostDetails = useCallback(
     async (targetPostId: string) => {
       if (!ndk) return;
@@ -668,5 +673,6 @@ export function useInteractionData({
     handleZapsClick,
     handleReactionsClick,
     refreshReactionStats: fetchReactionStats,
+    invalidateRepostCache,
   };
 }

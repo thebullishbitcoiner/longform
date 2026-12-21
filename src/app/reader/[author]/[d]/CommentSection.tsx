@@ -52,7 +52,7 @@ export default function CommentSection({
   openCommentJson,
 }: CommentSectionProps) {
   return (
-    <div className={styles.commentSection}>
+    <div className={styles.commentSection} id="comments">
       <div className={styles.commentSectionHeader}>
         <h3 className={styles.commentSectionTitle}>Comments ({totalComments})</h3>
         <div className={styles.commentSectionActions}>
@@ -87,6 +87,7 @@ export default function CommentSection({
             </button>
           </div>
           <textarea
+            id="comment-textarea"
             className={styles.commentTextarea}
             value={commentText}
             onChange={(e) => setCommentText(e.target.value)}

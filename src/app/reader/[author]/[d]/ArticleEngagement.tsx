@@ -13,6 +13,9 @@ interface ArticleEngagementProps {
   onRepostsClick: () => void;
   onHeartClick: () => void;
   isSubmittingHeartReaction: boolean;
+  onCommentIconClick: () => void;
+  onRepostIconClick: () => void;
+  isSubmittingRepost: boolean;
 }
 
 export default function ArticleEngagement({
@@ -26,6 +29,9 @@ export default function ArticleEngagement({
   onRepostsClick,
   onHeartClick,
   isSubmittingHeartReaction,
+  onCommentIconClick,
+  onRepostIconClick,
+  isSubmittingRepost,
 }: ArticleEngagementProps) {
   return (
     <>
@@ -50,8 +56,18 @@ export default function ArticleEngagement({
           className={`${styles.actionIcon} ${isSubmittingHeartReaction ? styles.actionIconLoading : ''}`}
           onClick={onHeartClick}
         />
-        <ChatBubbleLeftIcon className={styles.actionIcon} />
-        <ArrowPathIcon className={styles.actionIcon} />
+        <ChatBubbleLeftIcon
+          className={styles.actionIcon}
+          onClick={onCommentIconClick}
+          role="button"
+          aria-label="Write a comment"
+        />
+        <ArrowPathIcon
+          className={`${styles.actionIcon} ${isSubmittingRepost ? styles.actionIconLoading : ''}`}
+          onClick={isSubmittingRepost ? undefined : onRepostIconClick}
+          role="button"
+          aria-label="Repost"
+        />
       </div>
     </>
   );

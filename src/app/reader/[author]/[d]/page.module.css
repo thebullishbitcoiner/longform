@@ -43,6 +43,10 @@
     line-height: 1.6;
   }
 
+  .endEngagement {
+    padding: 0.5rem 0 1.5rem;
+  }
+
   .title {
     font-size: 1.5rem !important;
   }
@@ -811,6 +815,12 @@
   color: var(--text);
   line-height: 1.8;
   font-size: 1.125rem;
+}
+
+/* Engagement bar repeated after the article body */
+.endEngagement {
+  padding: 1rem 2rem 2rem;
+  border-top: 1px solid var(--border);
 }
 
 /* Markdown content styling */

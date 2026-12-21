@@ -39,6 +39,8 @@ import { useCommentPresentation } from './useCommentPresentation';
 import { useEmojiReactions } from './useEmojiReactions';
 import { useHighlightSelection } from './useHighlightSelection';
 import { useInteractionData } from './useInteractionData';
+import { useRepost } from './useRepost';
+import ConfirmModal from '@/components/ConfirmModal';
 import type { ReactionData, RepostData, ZapData } from './interactionTypes';
 import styles from './page.module.css';
 
@@ -99,6 +101,7 @@ export default function BlogPost() {
     handleZapsClick,
     handleReactionsClick,
     refreshReactionStats,
+    invalidateRepostCache,
   } = useInteractionData({
     ndk: ndkToUse,
     postId: post?.id,
@@ -161,6 +164,38 @@ export default function BlogPost() {
     dParam: typeof params.d === 'string' ? decodeURIComponent(params.d) : undefined,
     refreshReactionStats,
   });
+
+  const handleReposted = useCallback(
+    async (repostedPostId: string) => {
+      invalidateRepostCache(repostedPostId);
+      await refreshReactionStats(repostedPostId);
+    },
+    [invalidateRepostCache, refreshReactionStats]
+  );
+
+  const {
+    showRepostConfirm,
+    setShowRepostConfirm,
+    isSubmittingRepost,
+    handleRepostIconClick,
+    confirmRepost,
+  } = useRepost({
+    post,
+    isAuthenticated,
+    ndk: contextNdk,
+    dParam: typeof params.d === 'string' ? decodeURIComponent(params.d) : undefined,
+    onReposted: handleReposted,
+  });
+
+  // Comment icon: open the comment form, then bring it into view and focus it.
+  const handleCommentIconClick = useCallback(() => {
+    handleCommentButtonClick();
+    if (!isAuthenticated) return;
+    setTimeout(() => {
+      document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document.getElementById('comment-textarea')?.focus({ preventScroll: true });
+    }, 0);
+  }, [handleCommentButtonClick, isAuthenticated]);
 
   useEffect(() => {
     const modalOpen =
@@ -850,6 +885,26 @@ export default function BlogPost() {
     );
   }
 
+  // Rendered both under the title and after the article, so readers can
+  // react or zap right when they finish reading.
+  const engagement = (
+    <ArticleEngagement
+      zaps={statsSection.zaps}
+      likes={statsSection.likes}
+      comments={totalComments}
+      reposts={statsSection.reposts}
+      onZapsClick={handleZapsClick}
+      onReactionsClick={handleReactionsClick}
+      onCommentsClick={handleCommentsClick}
+      onRepostsClick={handleRepostsClick}
+      onHeartClick={handleHeartClick}
+      isSubmittingHeartReaction={isSubmittingHeartReaction}
+      onCommentIconClick={handleCommentIconClick}
+      onRepostIconClick={handleRepostIconClick}
+      isSubmittingRepost={isSubmittingRepost}
+    />
+  );
+
   return (
     <div className={styles.container}>
       <div className={styles.mainContent}>
@@ -863,20 +918,7 @@ export default function BlogPost() {
             topZapBadges={topZapBadges}
             totalZapCount={statsSection.zaps}
             onOpenAllZaps={handleZapsClick}
-            engagement={(
-              <ArticleEngagement
-                zaps={statsSection.zaps}
-                likes={statsSection.likes}
-                comments={totalComments}
-                reposts={statsSection.reposts}
-                onZapsClick={handleZapsClick}
-                onReactionsClick={handleReactionsClick}
-                onCommentsClick={handleCommentsClick}
-                onRepostsClick={handleRepostsClick}
-                onHeartClick={handleHeartClick}
-                isSubmittingHeartReaction={isSubmittingHeartReaction}
-              />
-            )}
+            engagement={engagement}
           />
 
           {post.summary && (
@@ -890,6 +932,10 @@ export default function BlogPost() {
             postContentRef={postContentRef}
             endOfContentRef={endOfContentRef}
           />
+
+          <footer className={styles.endEngagement} aria-label="Article engagement">
+            {engagement}
+          </footer>
         </article>
 
         <CommentSection
@@ -950,6 +996,16 @@ export default function BlogPost() {
         isLoadingReposts={isLoadingReposts}
         repostData={repostData}
         onRepostJson={openRepostJson}
+      />
+
+      <ConfirmModal
+        isOpen={showRepostConfirm}
+        onClose={() => setShowRepostConfirm(false)}
+        onConfirm={() => void confirmRepost()}
+        title="Repost article"
+        message="Repost this article to your followers? Reposts are public."
+        confirmText="Repost"
+        cancelText="Cancel"
       />
 
       {/* Generic JSON Modal */}
