@@ -12,6 +12,36 @@
   align-items: center;
 }
 
+.header-start {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.header-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-right: -0.25rem;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 999px;
+  color: white;
+  cursor: pointer;
+}
+
+.header-back:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.header-back-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
 .header-title {
   font-size: 1.5rem;
   font-weight: 700;

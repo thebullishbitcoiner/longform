@@ -1,23 +1,87 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { XMarkIcon, UserIcon, Bars3Icon } from '@heroicons/react/24/outline';
+import { XMarkIcon, UserIcon, Bars3Icon, ChevronLeftIcon } from '@heroicons/react/24/outline';
 import { APP_VERSION } from '../config/version';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useNostr } from '@/contexts/NostrContext';
 import Image from 'next/image';
 import './Header.css';
+
+/** Pages reached from the menu: no back button there. */
+const TOP_LEVEL = new Set(['/', '/reader']);
+
+/** Where "back" goes when there's no in-app page to return to (deep link, fresh launch). */
+function parentPath(pathname: string): string {
+  if (pathname.startsWith('/reader/') || pathname.startsWith('/profile/')) return '/reader';
+  return '/';
+}
+
+/**
+ * In-app page history for this tab, kept in sessionStorage so it survives a
+ * refresh. Lets the back button tell "came here from another Longform page"
+ * (history.back) from "opened directly" (go to the parent page, since an
+ * installed app has no browser back button). Arriving at the previous entry
+ * counts as going back, which also covers the system back gesture.
+ */
+const NAV_STACK_KEY = 'longform_navStack';
+const NAV_STACK_MAX = 50;
+
+function readStack(): string[] {
+  try {
+    const parsed = JSON.parse(sessionStorage.getItem(NAV_STACK_KEY) ?? '[]');
+    return Array.isArray(parsed) ? parsed.filter((p): p is string => typeof p === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function recordNavigation(pathname: string): void {
+  try {
+    const stack = readStack();
+    if (stack[stack.length - 1] === pathname) return;
+    if (stack[stack.length - 2] === pathname) stack.pop();
+    else stack.push(pathname);
+    sessionStorage.setItem(NAV_STACK_KEY, JSON.stringify(stack.slice(-NAV_STACK_MAX)));
+  } catch {
+    /* storage unavailable: back falls back to the parent page */
+  }
+}
+
+function canGoBackInApp(): boolean {
+  return readStack().length > 1;
+}
 
 const Header: React.FC = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const { isAuthenticated, currentUser, logout } = useNostr();
   const router = useRouter();
+  const pathname = usePathname() ?? '/';
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    recordNavigation(pathname);
+  }, [pathname]);
+
+  const showBack = mounted && !TOP_LEVEL.has(pathname);
+
+  const handleBack = () => {
+    if (canGoBackInApp()) {
+      router.back();
+    } else {
+      router.push(parentPath(pathname));
+    }
+  };
+
+  const handleRefresh = () => {
+    setIsMenuOpen(false);
+    window.location.reload();
+  };
 
   const handleLinkClick = () => {
     setIsMenuOpen(false);
@@ -39,9 +103,16 @@ const Header: React.FC = () => {
   return (
     <header className="header">
       <div className="header-container">
-        <Link href="/" className="header-title">
-          Longform._
-        </Link>
+        <div className="header-start">
+          {showBack && (
+            <button type="button" className="header-back" onClick={handleBack} aria-label="Back">
+              <ChevronLeftIcon className="header-back-icon" />
+            </button>
+          )}
+          <Link href="/" className="header-title">
+            Longform._
+          </Link>
+        </div>
         {isAuthenticated && (
           <button
             onClick={() => setIsMenuOpen(true)}
@@ -104,6 +175,9 @@ const Header: React.FC = () => {
             <Link href="/support" className="menu-link" onClick={handleLinkClick}>
               Support
             </Link>
+            <button onClick={handleRefresh} className="menu-link">
+              Refresh
+            </button>
             {isAuthenticated && (
               <button onClick={handleLogout} className="menu-link">
                 Logout

@@ -6,6 +6,7 @@ import { NostrProvider } from "@/contexts/NostrContext";
 import { BlogProvider } from "@/contexts/BlogContext";
 import { PlatformStatusProvider } from "@/contexts/PlatformStatusContext";
 import { GlobalErrorHandler } from "@/components/GlobalErrorHandler";
+import PullToRefresh from "@/components/PullToRefresh";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"] });
@@ -51,6 +52,7 @@ export default function RootLayout({
           <PlatformStatusProvider>
             <BlogProvider>
               <GlobalErrorHandler />
+              <PullToRefresh />
               <Header />
               {children}
               <Toaster
