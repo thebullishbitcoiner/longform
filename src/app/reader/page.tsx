@@ -24,6 +24,13 @@ import { articleBookmarkCoordinate } from '@/nostr/bookmarks';
 import { nostrDebug } from '@/nostr/debug';
 
 const PAGE_SIZE = 21;
+const AUTHORS_PER_FILTER = 100;
+
+function chunk<T>(items: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
 
 type ReaderFilter = 'all' | 'read' | 'unread' | 'saved';
 
@@ -304,7 +311,7 @@ export default function ReaderPage() {
   }, []);
 
   const { ndk, isLoading, isAuthenticated, isConnected } = useNostr();
-  const { getSortedPosts, addPost, clearPosts, isPostRead, fetchProfileOnce, isBookmarked, bookmarkedArticles } = useBlog();
+  const { getSortedPosts, addPost, isPostRead, fetchProfileOnce, isBookmarked, bookmarkedArticles } = useBlog();
   const router = useRouter();
   
   // Declare all state variables first
@@ -399,7 +406,6 @@ export default function ReaderPage() {
   }, [hasMorePosts, postsToShow, totalAvailableCount, filter]);
 
   const processedEvents = useRef(new Map<string, number>()); // Map of eventId -> timestamp
-  const hasClearedPosts = useRef(false);
   const subscriptionRef = useRef<NDKSubscription | null>(null);
   const loadingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const eventCountRef = useRef(0);
@@ -434,59 +440,37 @@ export default function ReaderPage() {
         setFollows(cached);
       }
 
-      const fetchFromRelay = async (relayUrl: string) => {
-        if (isNavigating) return null;
-        try {
-          const events = await fetchEventsBounded(ndk, {
-            kinds: [KIND_CONTACT_LIST],
-            authors: [user.pubkey],
-            limit: 1
-          }, {
-            relayUrls: [relayUrl]
-          });
-          
-          if (isNavigating) return null;
-
-          if (events.size > 0) {
-            const event = Array.from(events)[0];
-            return event;
-          }
-          return null;
-        } catch {
-          return null;
-        }
-      };
-
-      const trustedRelays = CONTACT_LIST_RELAYS;
-      const relayResults = await Promise.all(
-        trustedRelays.map(async (relay) => {
-          const event = await fetchFromRelay(relay);
-          return { relay, event };
-        })
+      // Ask the contact-list relay plus every connected relay; take the newest list.
+      const lookupRelays = [
+        ...new Set([...CONTACT_LIST_RELAYS, ...ndk.pool.connectedRelays().map((r) => r.url)]),
+      ];
+      const events = await fetchEventsBounded(
+        ndk,
+        { kinds: [KIND_CONTACT_LIST], authors: [user.pubkey] },
+        { closeOnEose: true, groupable: false },
+        NDKRelaySet.fromRelayUrls(lookupRelays, ndk)
       );
 
       if (isNavigating) return;
 
-      // Find the most recent contact list from all relays
-      const validResults = relayResults.filter(result => result.event !== null);
-      
-      if (validResults.length > 0) {
-        validResults.sort((a, b) => b.event!.created_at - a.event!.created_at);
-        const mostRecent = validResults[0];
-        const followPubkeys = mostRecent.event!.tags
-          .filter(tag => tag[0] === 'p')
-          .map(tag => tag[1])
-          .filter(Boolean);
+      const mostRecent = [...events]
+        .filter((event) => event.pubkey === user.pubkey)
+        .sort((a, b) => b.created_at - a.created_at)[0];
 
-        const cleanedFollows = followPubkeys.filter(pubkey => /^[0-9a-f]{64}$/i.test(pubkey));
+      if (mostRecent) {
+        const cleanedFollows = mostRecent.tags
+          .filter((tag) => tag[0] === 'p' && /^[0-9a-f]{64}$/i.test(tag[1] ?? ''))
+          .map((tag) => tag[1]);
         setFollows(cleanedFollows);
         cacheFollows(user.pubkey, cleanedFollows);
-      } else {
+      } else if (!cached?.length) {
+        // Nothing found anywhere and nothing cached: treat as following nobody.
+        // With a cached list we keep it, since an empty answer is more often a
+        // slow or failing relay than a deleted contact list.
         setFollows([]);
-        cacheFollows(user.pubkey, []);
       }
     } catch {
-      setFollows([]);
+      // Keep whatever follows we already have; a failed lookup shouldn't empty the feed.
     } finally {
       setIsLoadingFollows(false);
     }
@@ -496,23 +480,20 @@ export default function ReaderPage() {
   useEffect(() => {
     if (isAuthenticated && isConnected && !isLoading) {
       fetchFollows();
-    } else if (!isAuthenticated || !isConnected) {
-      // Only clear follows when we're actually not authenticated or connected
+    } else if (!isAuthenticated) {
+      // Only clear follows on logout; a brief disconnect (such as the relay
+      // swap right after login) used to empty the feed.
       setFollows([]);
     }
   }, [isAuthenticated, isConnected, isLoading, fetchFollows]);
 
-  // Clear posts and processed events when follows change
+  // New follow list: let events through again so the resubscription can re-add them.
+  // Cached posts are kept: the grid only shows posts from current follows, and
+  // wiping them on every mount (when follows start out empty) made the feed
+  // depend entirely on which relays answered fastest after a reload.
   useEffect(() => {
-    if (follows.length === 0 && !hasClearedPosts.current) {
-      clearPosts();
-      hasClearedPosts.current = true;
-    } else if (follows.length > 0) {
-      hasClearedPosts.current = false;
-    }
-    
     processedEvents.current.clear();
-  }, [follows, clearPosts]);
+  }, [follows]);
 
   // Reset postsToShow when filter changes
   useEffect(() => {
@@ -598,10 +579,13 @@ export default function ReaderPage() {
       setIsLoadingPosts(false);
     }, 10000);
 
-    const filter = {
+    // One filter per batch of authors. Relays cap each filter's results (often
+    // ~500, newest first) and some reject huge author lists, so a single filter
+    // over every follow silently dropped older articles.
+    const filter = chunk(follows, AUTHORS_PER_FILTER).map((authors) => ({
       kinds: [KIND_LONGFORM_ARTICLE],
-      authors: follows
-    };
+      authors,
+    }));
 
     try {
       subscriptionRef.current = ndk.subscribe(
@@ -645,7 +629,7 @@ export default function ReaderPage() {
       for (const [relayUrl, authors] of plan) {
         if (generation !== subscriptionGenerationRef.current) return;
         const sub = ndk.subscribe(
-          { kinds: [KIND_LONGFORM_ARTICLE], authors },
+          chunk(authors, AUTHORS_PER_FILTER).map((batch) => ({ kinds: [KIND_LONGFORM_ARTICLE], authors: batch })),
           {
             closeOnEose: false,
             groupable: false,
