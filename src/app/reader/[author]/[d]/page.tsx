@@ -24,6 +24,7 @@ import { extractCustomEmojis, renderCustomEmojis } from '@/utils/emoji';
 import { useHighlights, highlightTextInElement } from '@/utils/highlights';
 import { resolveNip05 } from '@/utils/nostr';
 import { getAuthorRelaySet } from '@/utils/relayDiscovery';
+import { fetchAuthorEvents } from '@/nostr/authorEvents';
 import { fetchEventsBounded } from '@/utils/ndkFetch';
 
 import ArticleEngagement from './ArticleEngagement';
@@ -543,7 +544,7 @@ export default function BlogPost() {
       const authorRelaySet = await getAuthorRelaySet(ndkToUse, pubkey);
 
       // Fetch the most recent event with the given author and d tag
-      const events = await fetchEventsBounded(
+      let events = await fetchEventsBounded(
         ndkToUse,
         {
           kinds: [KIND_LONGFORM_ARTICLE],
@@ -553,6 +554,14 @@ export default function BlogPost() {
         undefined,
         authorRelaySet
       );
+
+      // Not found quickly: ask every relay separately, including article archives
+      // (articles published by other clients often live only there).
+      if (events.size === 0) {
+        events = new Set(
+          await fetchAuthorEvents(ndkToUse, pubkey, { kinds: [KIND_LONGFORM_ARTICLE], '#d': [dTag] })
+        );
+      }
 
       nostrDebug('Fetched events count:', events.size);
 

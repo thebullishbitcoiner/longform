@@ -9,6 +9,7 @@ import { ChatBubbleLeftIcon, BoltIcon, ArrowPathIcon, DocumentTextIcon, HandThum
 import toast from 'react-hot-toast';
 import { AuthGuard } from '@/components/AuthGuard';
 import { nostrDebug } from '@/nostr/debug';
+import { eventSource, fetchAuthorEvents, relaysForAuthor } from '@/nostr/authorEvents';
 import {
   KIND_DELETION,
   KIND_LONGFORM_ARTICLE,
@@ -73,26 +74,23 @@ const DashboardPage: React.FC = () => {
         const deletionEventsRef: NDKEvent[] = []; // Track deletion events
         
         // Subscribe to deletion events (kind 5) first
-        const deletionSubscription = ndk.subscribe(
-          { 
-            kinds: [KIND_DELETION], 
-            authors: [currentUser.pubkey]
-          },
-          { closeOnEose: true }
+        // Every relay is asked separately (NDK's subscription EOSE fired once the
+        // fastest relays answered). Deletions load before articles are processed.
+        const relaysPromise = relaysForAuthor(ndk, currentUser.pubkey);
+        const deletionsPromise = relaysPromise.then((relays) =>
+          fetchAuthorEvents(ndk, currentUser.pubkey, { kinds: [KIND_DELETION] }, relays)
         );
+        const deletionSubscription = eventSource(deletionsPromise);
 
         deletionSubscription.on('event', (event: NDKEvent) => {
           deletionEventsRef.push(event);
         });
 
         // Subscribe to published articles (kind 30023)
-        const subscription = ndk.subscribe(
-          { 
-            kinds: [KIND_LONGFORM_ARTICLE], 
-            authors: [currentUser.pubkey],
-            limit: 100 
-          },
-          { closeOnEose: true }
+        const subscription = eventSource(
+          Promise.all([relaysPromise, deletionsPromise]).then(([relays]) =>
+            fetchAuthorEvents(ndk, currentUser.pubkey, { kinds: [KIND_LONGFORM_ARTICLE] }, relays)
+          )
         );
 
         subscription.on('event', (event: NDKEvent) => {

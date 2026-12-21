@@ -10,6 +10,7 @@ import { NDKKind, NDKEvent } from '@nostr-dev-kit/ndk';
 import { isAppSigner } from '@/nostr/signer';
 import { listDrafts, deleteDraft, type ListedDraft } from '@/nostr/draftWraps';
 import { fetchEventsBounded } from '@/utils/ndkFetch';
+import { fetchAuthorEvents } from '@/nostr/authorEvents';
 import type { PublishedNote } from '@/types/content';
 import { hexToNote1, generateNip05Url, getUserIdentifier, getCurrentUserIdentifier } from '@/utils/nostr';
 import { getTagValue } from '@/utils/nostrTags';
@@ -185,8 +186,8 @@ export default function Longform() {
         // forever, and one hanging query doesn't block the others.
         const [draftEvents, deletionEvents, publishedEvents] = await Promise.all([
           fetchEventsBounded(ndk, { kinds: [KIND_LONGFORM_DRAFT as NDKKind], authors: [pubkey] }),
-          fetchEventsBounded(ndk, { kinds: [KIND_DELETION as NDKKind], authors: [pubkey] }),
-          fetchEventsBounded(ndk, { kinds: [KIND_LONGFORM_ARTICLE as NDKKind], authors: [pubkey] }),
+          fetchAuthorEvents(ndk, pubkey, { kinds: [KIND_DELETION as NDKKind] }),
+          fetchAuthorEvents(ndk, pubkey, { kinds: [KIND_LONGFORM_ARTICLE as NDKKind] }),
         ]);
         eventsRef.current = [...draftEvents];
         deletionEventsRef.current = [...deletionEvents];

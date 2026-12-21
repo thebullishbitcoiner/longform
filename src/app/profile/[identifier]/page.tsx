@@ -6,7 +6,7 @@ import { useNostr } from '@/contexts/NostrContext';
 import { usePlatformStatus } from '@/contexts/PlatformStatusContext';
 import { loadProfileBackground } from '@/nostr/profileData';
 import { resolveNip05, hexToNpub } from '@/utils/nostr';
-import { getAuthorRelaySet } from '@/utils/relayDiscovery';
+import { fetchAuthorEvents, relaysForAuthor } from '@/nostr/authorEvents';
 import { fetchEventsBounded, fetchEventBounded } from '@/utils/ndkFetch';
 import NDK, { NDKEvent } from '@nostr-dev-kit/ndk';
 import Link from 'next/link';
@@ -487,32 +487,13 @@ export default function ProfilePage() {
 
   // Function to fetch and cache posts
   const fetchAndCachePosts = async (ndkToUse: NDK, pubkey: string) => {
-    // Outbox model: also query the author's own NIP-65 write relays, if resolvable
-    const authorRelaySet = await getAuthorRelaySet(ndkToUse, pubkey);
-
-    // Fetch user's blog posts (kind 30023)
-    const postsQuery = await fetchEventsBounded(
-      ndkToUse,
-      {
-        kinds: [KIND_LONGFORM_ARTICLE],
-        authors: [pubkey],
-        limit: 50,
-      },
-      undefined,
-      authorRelaySet
-    );
-
-    // Fetch deletion events (kind 5) to filter out deleted posts
-    const deletionQuery = await fetchEventsBounded(
-      ndkToUse,
-      {
-        kinds: [KIND_DELETION],
-        authors: [pubkey],
-        limit: 100,
-      },
-      undefined,
-      authorRelaySet
-    );
+    // Ask the author's relays, ours, and article archives, each one separately
+    // (NDK's own fetch stopped once the fastest relays answered).
+    const relays = await relaysForAuthor(ndkToUse, pubkey);
+    const [postsQuery, deletionQuery] = await Promise.all([
+      fetchAuthorEvents(ndkToUse, pubkey, { kinds: [KIND_LONGFORM_ARTICLE] }, relays),
+      fetchAuthorEvents(ndkToUse, pubkey, { kinds: [KIND_DELETION] }, relays),
+    ]);
 
     // Create a set of deleted event IDs
     const deletedEventIds = new Set<string>();

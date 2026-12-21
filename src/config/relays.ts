@@ -17,6 +17,20 @@ export const DEFAULT_RELAYS = [
 ];
 
 /**
+ * Large general-purpose relays that commonly hold long-form articles (kind 30023),
+ * including ones published by other clients (e.g. Ditto) to relays the author no
+ * longer lists. Queried, together with the author's own relays, whenever a page
+ * shows one author's articles.
+ */
+export const ARTICLE_DISCOVERY_RELAYS = [
+  'wss://relay.ditto.pub',
+  'wss://nostr.oxtr.dev',
+  'wss://relay.nos.social',
+  'wss://purplerelay.com',
+  'wss://relay.highlighter.com',
+];
+
+/**
  * Contact list specific relays
  * Used for: Contact list queries (kind 3 events)
  * These relays are known to have good contact list data
