@@ -2,6 +2,7 @@ import type NDK from '@nostr-dev-kit/ndk';
 import { NDKRelaySet, type NDKEvent, type NDKFilter } from '@nostr-dev-kit/ndk';
 import { ARTICLE_DISCOVERY_RELAYS, DEFAULT_RELAYS } from '@/config/relays';
 import { fetchWriteRelaysForAuthors } from '@/nostr/outboxFeed';
+import { canAuthTo, isAuthRequired } from '@/nostr/relayAuth';
 
 /**
  * Fetching one author's events (their articles, their deletions) completely.
@@ -13,6 +14,7 @@ import { fetchWriteRelaysForAuthors } from '@/nostr/outboxFeed';
  */
 
 const PER_RELAY_TIMEOUT_MS = 5000;
+const AUTH_WAIT_MS = 15000;
 
 /** Relays to ask for one author: their NIP-65 write relays, ours, and article archives. */
 export async function relaysForAuthor(ndk: NDK, pubkey: string): Promise<string[]> {
@@ -41,14 +43,23 @@ function queryRelay(ndk: NDK, url: string, filters: NDKFilter[], timeoutMs: numb
       sub.stop();
       resolve(events);
     };
-    const timer = setTimeout(finish, timeoutMs);
+    let timer = setTimeout(finish, timeoutMs);
     const sub = ndk.subscribe(
       filters,
       { closeOnEose: true, groupable: false, relaySet: NDKRelaySet.fromRelayUrls([url], ndk) },
       { onEvent: (event: NDKEvent) => void events.push(event), onEose: finish }
     );
-    // Relays that refuse the query (auth-required, rate limits) send CLOSED, not EOSE.
-    sub.on('closed', finish);
+    // Relays that refuse the query send CLOSED, not EOSE. If it's our own relay
+    // asking for NIP-42 auth, NDK authenticates and re-sends the query: keep
+    // waiting (a little longer, signing may need a prompt) instead of giving up.
+    sub.on('closed', (_relay: unknown, reason: string) => {
+      if (isAuthRequired(reason) && ndk.signer && canAuthTo(url)) {
+        clearTimeout(timer);
+        timer = setTimeout(finish, AUTH_WAIT_MS);
+        return;
+      }
+      finish();
+    });
   });
 }
 

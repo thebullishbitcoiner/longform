@@ -29,6 +29,7 @@ const REQUESTED_PERMS = [
   'sign_event:9802',
   'sign_event:10002',
   'sign_event:10003',
+  'sign_event:22242',
   'sign_event:10013',
   'sign_event:10030',
   'sign_event:24242',

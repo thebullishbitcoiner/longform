@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useState, ReactNode, useRef, useC
 
 import { Nip07Signer } from '@/utils/nip07Signer';
 import type { AppSigner } from '@/nostr/signer';
+import { installRelayAuth, setAuthRelays, warmUpRelayAuth } from '@/nostr/relayAuth';
 import { restoreNip46Signer, type Nip46AppSigner } from '@/nostr/nip46';
 import { DEFAULT_RELAYS } from '@/config/relays';
 import { nostrDebug } from '@/nostr/debug';
@@ -39,9 +40,11 @@ const uniqueRelays = (relays: string[]): string[] => {
 const relaySignature = (relays: string[]): string => uniqueRelays(relays).sort().join('|');
 
 const createNDKClient = (relays: string[]): NDK => {
-  return new NDK({
+  const client = new NDK({
     explicitRelayUrls: uniqueRelays(relays),
   });
+  installRelayAuth(client);
+  return client;
 };
 
 let ndkInstance = createNDKClient(DEFAULT_RELAYS);
@@ -208,6 +211,8 @@ export function NostrProvider({ children }: NostrProviderProps) {
       });
       const relayList = await Promise.race([getRelayListForUser(pubkey, ndkRef.current), timeout]);
       fromNetwork = relayList.bothRelayUrls;
+      // NIP-42: only the user's own relays get authenticated to.
+      setAuthRelays(fromNetwork);
     } catch (error) {
       console.warn('NDK: Failed to load NIP-65 relay list from network:', error);
     }
@@ -271,6 +276,9 @@ export function NostrProvider({ children }: NostrProviderProps) {
       if (signer) effectiveNDK.signer = signer;
 
       setIsAuthenticated(true);
+      // Log in to the user's paid/private relays now, so reads and the first
+      // publishes there aren't refused as auth-required.
+      if (signer) warmUpRelayAuth(effectiveNDK, pubkey);
       void refreshProfile(pubkey, generation);
       return true;
     },
@@ -278,6 +286,7 @@ export function NostrProvider({ children }: NostrProviderProps) {
   );
 
   const resetAuthState = useCallback(() => {
+    setAuthRelays([]);
     const signer = ndkRef.current.signer as AppSigner | undefined;
     signer?.stop?.();
     setIsAuthenticated(false);
