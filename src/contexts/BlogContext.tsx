@@ -1,25 +1,13 @@
 'use client';
 
-import { createContext, useContext, useState, ReactNode, useEffect, useRef, useCallback } from 'react';
-import type { NDKEvent } from '@nostr-dev-kit/ndk';
-import toast from 'react-hot-toast';
+import { createContext, useContext, useState, ReactNode, useEffect, useRef } from 'react';
 import { safeSetItem, STORAGE_KEYS } from '@/utils/storage';
 import { useNostr } from '@/contexts/NostrContext';
-import { Nip07Signer } from '@/utils/nip07Signer';
-import {
-  fetchLatestReadStateEvent,
-  decryptReadStateFromEvent,
-  publishReadState,
-  READ_STATE_D_TAG,
-} from '@/nostr/readState';
-import { KIND_APP_SPECIFIC_DATA } from '@/nostr/kinds';
+import { useReadStateSync } from '@/hooks/useReadStateSync';
 import type { AuthorProfile, BlogPost } from '@/types/content';
 
 export type { AuthorProfile, BlogPost };
 
-const READ_SYNC_DEBOUNCE_MS = 2000;
-/** Legacy key — removed at runtime so old local read lists are not reused */
-const LEGACY_READ_POSTS_KEY = 'longform_readPosts';
 
 export type BlogContextType = {
   posts: BlogPost[];
@@ -79,7 +67,12 @@ export function BlogProvider({ children }: BlogProviderProps) {
     return [];
   });
 
-  const [readPosts, setReadPosts] = useState<Set<string>>(() => new Set());
+  const { readPosts, markPostAsRead, markPostAsUnread } = useReadStateSync({
+    ndk,
+    isAuthenticated,
+    isConnected,
+    pubkey: currentUser?.pubkey,
+  });
 
   const [authorProfiles, setAuthorProfiles] = useState<Record<string, AuthorProfile>>(() => {
     if (typeof window !== 'undefined') {
@@ -94,10 +87,6 @@ export function BlogProvider({ children }: BlogProviderProps) {
     return {};
   });
 
-  const readPostsRef = useRef<Set<string>>(new Set());
-  const publishTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const nip44WarnedRef = useRef(false);
-
   const fetchingProfiles = useRef<Set<string>>(new Set());
   const profileFetchPromises = useRef<Map<string, Promise<AuthorProfile | null>>>(new Map());
 
@@ -107,130 +96,6 @@ export function BlogProvider({ children }: BlogProviderProps) {
       localStorage.removeItem(STORAGE_KEYS.POSTS);
     }
   });
-
-  useEffect(() => {
-    readPostsRef.current = readPosts;
-  }, [readPosts]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    try {
-      localStorage.removeItem(LEGACY_READ_POSTS_KEY);
-    } catch {
-      /* ignore */
-    }
-  }, []);
-
-  const clearPublishTimer = useCallback(() => {
-    if (publishTimerRef.current) {
-      clearTimeout(publishTimerRef.current);
-      publishTimerRef.current = null;
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    if (typeof window === 'undefined' || window.nostr?.nip44) return;
-    if (nip44WarnedRef.current) return;
-    nip44WarnedRef.current = true;
-    toast.error(
-      'Your Nostr extension does not support NIP-44. Read/unread state will not sync across devices.'
-    );
-  }, [isAuthenticated]);
-
-  const schedulePublishReadState = useCallback(() => {
-    if (typeof window === 'undefined' || !window.nostr?.nip44) return;
-    if (!isAuthenticated || !currentUser?.pubkey) return;
-    const signer = ndk.signer;
-    if (!(signer instanceof Nip07Signer)) return;
-
-    clearPublishTimer();
-    publishTimerRef.current = setTimeout(async () => {
-      publishTimerRef.current = null;
-      const snapshot = readPostsRef.current;
-      try {
-        await publishReadState(ndk, signer, snapshot);
-      } catch (e) {
-        console.error('[readState] publish failed', e);
-        toast.error('Could not sync read state to relays.');
-      }
-    }, READ_SYNC_DEBOUNCE_MS);
-  }, [ndk, isAuthenticated, currentUser?.pubkey, clearPublishTimer]);
-
-  useEffect(() => {
-    if (!isAuthenticated || !isConnected || !currentUser?.pubkey) return;
-    if (typeof window !== 'undefined' && !window.nostr?.nip44) return;
-
-    const signer = ndk.signer;
-    if (!(signer instanceof Nip07Signer)) return;
-
-    let cancelled = false;
-
-    void (async () => {
-      try {
-        const ev = await fetchLatestReadStateEvent(ndk, currentUser.pubkey);
-        if (cancelled || !ev) return;
-        const ids = await decryptReadStateFromEvent(signer, ev, currentUser.pubkey);
-        if (cancelled) return;
-        setReadPosts((prev) => new Set([...prev, ...ids]));
-      } catch (e) {
-        console.warn('[readState] initial fetch failed', e);
-      }
-    })();
-
-    const sub = ndk.subscribe(
-      {
-        kinds: [KIND_APP_SPECIFIC_DATA],
-        authors: [currentUser.pubkey],
-        '#d': [READ_STATE_D_TAG],
-      },
-      { closeOnEose: false }
-    );
-
-    const onIncoming = async (event: NDKEvent) => {
-      if (cancelled) return;
-      try {
-        const ids = await decryptReadStateFromEvent(signer, event, currentUser.pubkey);
-        if (ids.size === 0) return;
-        setReadPosts((prev) => {
-          let added = false;
-          const next = new Set(prev);
-          for (const id of ids) {
-            if (!next.has(id)) {
-              next.add(id);
-              added = true;
-            }
-          }
-          return added ? next : prev;
-        });
-      } catch {
-        /* ignore */
-      }
-    };
-
-    sub.on('event', (ev: NDKEvent) => {
-      void onIncoming(ev);
-    });
-
-    return () => {
-      cancelled = true;
-      sub.stop();
-    };
-  }, [ndk, isAuthenticated, isConnected, currentUser?.pubkey]);
-
-  useEffect(() => {
-    if (!isAuthenticated) {
-      clearPublishTimer();
-      setReadPosts(new Set());
-      readPostsRef.current = new Set();
-    }
-  }, [isAuthenticated, clearPublishTimer]);
-
-  useEffect(() => {
-    return () => {
-      clearPublishTimer();
-    };
-  }, [clearPublishTimer]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -331,27 +196,8 @@ export function BlogProvider({ children }: BlogProviderProps) {
     return await fetchPromise;
   };
 
-  const markPostAsRead = (id: string) => {
-    setReadPosts(prev => {
-      const next = new Set(prev).add(id);
-      readPostsRef.current = next;
-      return next;
-    });
-    schedulePublishReadState();
-  };
-
   const isPostRead = (id: string) => {
     return readPosts.has(id);
-  };
-
-  const markPostAsUnread = (id: string) => {
-    setReadPosts(prev => {
-      const next = new Set(prev);
-      next.delete(id);
-      readPostsRef.current = next;
-      return next;
-    });
-    schedulePublishReadState();
   };
 
   return (

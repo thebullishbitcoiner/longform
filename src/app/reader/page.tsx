@@ -7,7 +7,7 @@ import toast from 'react-hot-toast';
 import styles from './page.module.css';
 import { motion, useMotionValue, useTransform, useAnimation, PanInfo } from 'framer-motion';
 import NDK from '@nostr-dev-kit/ndk';
-import { NDKSubscription } from '@nostr-dev-kit/ndk';
+import { NDKRelaySet, NDKSubscription, type NDKEvent } from '@nostr-dev-kit/ndk';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { useRouter } from 'next/navigation';
 import { generateNip05Url, getUserIdentifier } from '@/utils/nostr';
@@ -17,6 +17,8 @@ import { getCachedFollows, cacheFollows } from '@/utils/storage';
 import { KIND_CONTACT_LIST, KIND_LONGFORM_ARTICLE } from '@/nostr/kinds';
 import { getTagValue, getTagValues } from '@/utils/nostrTags';
 import { fetchEventsBounded } from '@/utils/ndkFetch';
+import { fetchWriteRelaysForAuthors, planOutboxRelays } from '@/nostr/outboxFeed';
+import { nostrDebug } from '@/nostr/debug';
 
 const PAGE_SIZE = 21;
 
@@ -266,7 +268,7 @@ export default function ReaderPage() {
   }, []);
 
   const { ndk, isLoading, isAuthenticated, isConnected } = useNostr();
-  const { getSortedPosts, addPost, updateAuthorProfile, clearPosts, isPostRead, fetchProfileOnce } = useBlog();
+  const { getSortedPosts, addPost, clearPosts, isPostRead, fetchProfileOnce } = useBlog();
   const router = useRouter();
   
   // Declare all state variables first
@@ -370,11 +372,12 @@ export default function ReaderPage() {
   const processedEvents = useRef(new Map<string, number>()); // Map of eventId -> timestamp
   const hasClearedPosts = useRef(false);
   const subscriptionRef = useRef<NDKSubscription | null>(null);
-  const setupSubscriptionTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const loadingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const eventCountRef = useRef(0);
-  const lastSetupTimeRef = useRef(0);
-  const subscriptionStateRef = useRef<'idle' | 'setting_up' | 'active' | 'stopping'>('idle');
+  const outboxSubscriptionsRef = useRef<NDKSubscription[]>([]);
+  const subscriptionKeyRef = useRef<string | null>(null);
+  const subscriptionNdkRef = useRef<NDK | null>(null);
+  const subscriptionGenerationRef = useRef(0);
 
   const fetchFollows = useCallback(async () => {
     if (isNavigating) return;
@@ -487,106 +490,120 @@ export default function ReaderPage() {
     setPostsToShow(PAGE_SIZE);
   }, [filter]);
 
+  const stopFeedSubscriptions = useCallback(() => {
+    // Bump the generation so any in-flight outbox setup knows it is stale.
+    subscriptionGenerationRef.current++;
+    subscriptionRef.current?.stop();
+    subscriptionRef.current = null;
+    for (const sub of outboxSubscriptionsRef.current) sub.stop();
+    outboxSubscriptionsRef.current = [];
+    subscriptionKeyRef.current = null;
+    subscriptionNdkRef.current = null;
+  }, []);
+
+  const handleFeedEvent = useCallback((event: NDKEvent) => {
+    if (isNavigating) return;
+    if (processedEvents.current.has(event.id)) return;
+    processedEvents.current.set(event.id, Date.now());
+
+    eventCountRef.current++;
+
+    // Clear the loading timeout since we received an event
+    if (loadingTimeoutRef.current) {
+      clearTimeout(loadingTimeoutRef.current);
+      loadingTimeoutRef.current = null;
+    }
+
+    if (eventCountRef.current >= 5) {
+      setIsLoadingPosts(false);
+    }
+
+    try {
+      const title = getTagValue(event.tags, 'title') || 'Untitled';
+      const summary = getTagValue(event.tags, 'summary') || '';
+      const published_at = parseInt(getTagValue(event.tags, 'published_at') || event.created_at.toString());
+      const image = getTagValue(event.tags, 'image');
+      const tags = getTagValues(event.tags, 't');
+      const dTag = getTagValue(event.tags, 'd');
+      const client = getTagValue(event.tags, 'client');
+
+      const post: BlogPost = {
+        id: event.id,
+        pubkey: event.pubkey,
+        created_at: event.created_at,
+        content: event.content,
+        title,
+        summary,
+        published_at,
+        image,
+        tags,
+        dTag,
+        client
+      };
+      addPost(post);
+      if (!isNavigating) {
+        fetchProfileOnce(event.pubkey, async () => {
+          const user = ndk.getUser({ pubkey: event.pubkey });
+          const profile = await user.fetchProfile();
+          if (profile) {
+            return {
+              name: profile.name,
+              displayName: profile.displayName,
+              nip05: profile.nip05,
+              image: profile.image,
+              picture: profile.picture
+            };
+          }
+          return null;
+        });
+      }
+    } catch {
+      // Skip malformed event
+    }
+  }, [ndk, addPost, fetchProfileOnce, isNavigating]);
+
   const setupSubscription = useCallback(async () => {
     if (isNavigating) return;
-    if (subscriptionStateRef.current === 'setting_up' || subscriptionStateRef.current === 'active') return;
-    const now = Date.now();
-    const timeSinceLastSetup = now - lastSetupTimeRef.current;
-    if (timeSinceLastSetup < 1000) return;
-    lastSetupTimeRef.current = now;
-    subscriptionStateRef.current = 'setting_up';
-    if (subscriptionRef.current) {
-      subscriptionStateRef.current = 'stopping';
-      subscriptionRef.current.stop();
-      subscriptionRef.current = null;
-      subscriptionStateRef.current = 'idle';
-    }
-    eventCountRef.current = 0;
 
     if (!ndk || follows.length === 0 || !isAuthenticated || !isConnected) {
-      subscriptionStateRef.current = 'idle';
+      stopFeedSubscriptions();
       return;
     }
+
+    // Resubscribe whenever the follow list or the NDK instance (relay set) changes.
+    // Previously an "already active" guard kept the first subscription forever, so a
+    // feed started from cached follows or a pre-login relay set never picked up the rest.
+    const key = [...follows].sort().join(',');
+    if (subscriptionRef.current && subscriptionKeyRef.current === key && subscriptionNdkRef.current === ndk) {
+      return;
+    }
+
+    stopFeedSubscriptions();
+    const generation = subscriptionGenerationRef.current;
+    subscriptionKeyRef.current = key;
+    subscriptionNdkRef.current = ndk;
+    eventCountRef.current = 0;
+
     setIsLoadingPosts(true);
+    if (loadingTimeoutRef.current) clearTimeout(loadingTimeoutRef.current);
     loadingTimeoutRef.current = setTimeout(() => {
       setIsLoadingPosts(false);
     }, 10000);
 
-    try {
-      // Create filter object explicitly - support multiple longform kinds
-      const filter = {
-        kinds: [KIND_LONGFORM_ARTICLE],
-        authors: follows
-      };
+    const filter = {
+      kinds: [KIND_LONGFORM_ARTICLE],
+      authors: follows
+    };
 
+    try {
       subscriptionRef.current = ndk.subscribe(
         filter,
-        { 
-          closeOnEose: false, // Changed to false to keep subscription open for new posts
-          groupable: false // Disable grouping to send subscription immediately
+        {
+          closeOnEose: false, // keep open for new posts
+          groupable: false // send immediately
         },
         {
-          onEvent: async (event) => {
-            if (isNavigating) return;
-            if (processedEvents.current.has(event.id)) return;
-            processedEvents.current.set(event.id, Date.now());
-
-            // Increment event counter
-            eventCountRef.current++;
-            
-            // Clear the loading timeout since we received an event
-            if (loadingTimeoutRef.current) {
-              clearTimeout(loadingTimeoutRef.current);
-              loadingTimeoutRef.current = null;
-            }
-            
-            if (eventCountRef.current >= 5) {
-              setIsLoadingPosts(false);
-            }
-
-            try {
-              const title = getTagValue(event.tags, 'title') || 'Untitled';
-              const summary = getTagValue(event.tags, 'summary') || '';
-              const published_at = parseInt(getTagValue(event.tags, 'published_at') || event.created_at.toString());
-              const image = getTagValue(event.tags, 'image');
-              const tags = getTagValues(event.tags, 't');
-              const dTag = getTagValue(event.tags, 'd'); // Extract d tag
-              const client = getTagValue(event.tags, 'client'); // Extract client tag
-
-              const post: BlogPost = {
-                id: event.id,
-                pubkey: event.pubkey,
-                created_at: event.created_at,
-                content: event.content,
-                title,
-                summary,
-                published_at,
-                image,
-                tags,
-                dTag,
-                client
-              };
-              addPost(post);
-              if (!isNavigating) {
-                fetchProfileOnce(event.pubkey, async () => {
-                  const user = ndk.getUser({ pubkey: event.pubkey });
-                  const profile = await user.fetchProfile();
-                  if (profile) {
-                    return {
-                      name: profile.name,
-                      displayName: profile.displayName,
-                      nip05: profile.nip05,
-                      image: profile.image,
-                      picture: profile.picture
-                    };
-                  }
-                  return null;
-                });
-              }
-            } catch {
-              // Skip malformed event
-            }
-          },
+          onEvent: handleFeedEvent,
           onEose: () => {
             if (loadingTimeoutRef.current) {
               clearTimeout(loadingTimeoutRef.current);
@@ -596,24 +613,51 @@ export default function ReaderPage() {
           }
         }
       );
-      subscriptionStateRef.current = 'active';
     } catch {
-      subscriptionStateRef.current = 'idle';
-      // Clear the loading timeout
       if (loadingTimeoutRef.current) {
         clearTimeout(loadingTimeoutRef.current);
         loadingTimeoutRef.current = null;
       }
       setIsLoadingPosts(false);
+      subscriptionKeyRef.current = null;
+      return;
     }
-  }, [ndk, follows, isAuthenticated, isConnected, addPost, updateAuthorProfile, getSortedPosts, isLoading, isNavigating, fetchProfileOnce]);
+
+    // Outbox: also read each followed author's articles from the relays they
+    // publish to (NIP-65), the same way the profile page does. Without this the
+    // feed only sees what happens to be on the reader's own relays.
+    try {
+      const writeRelays = await fetchWriteRelaysForAuthors(ndk, follows);
+      if (generation !== subscriptionGenerationRef.current) return;
+
+      const poolUrls = ndk.pool.connectedRelays().map((r) => r.url);
+      const plan = planOutboxRelays(writeRelays, poolUrls);
+      nostrDebug('[reader] outbox relays for feed:', [...plan.keys()]);
+
+      for (const [relayUrl, authors] of plan) {
+        if (generation !== subscriptionGenerationRef.current) return;
+        const sub = ndk.subscribe(
+          { kinds: [KIND_LONGFORM_ARTICLE], authors },
+          {
+            closeOnEose: false,
+            groupable: false,
+            relaySet: NDKRelaySet.fromRelayUrls([relayUrl], ndk),
+          },
+          { onEvent: handleFeedEvent }
+        );
+        outboxSubscriptionsRef.current.push(sub);
+      }
+    } catch (e) {
+      nostrDebug('[reader] outbox feed setup failed', e);
+    }
+  }, [ndk, follows, isAuthenticated, isConnected, isNavigating, handleFeedEvent, stopFeedSubscriptions]);
 
   // Set up the subscription when dependencies are ready
   useEffect(() => {
     // Defer subscription setup to prevent blocking navigation
     const timeoutId = setTimeout(() => {
       if (follows.length > 0 && isAuthenticated && isConnected && !isLoading) {
-        setupSubscription();
+        void setupSubscription();
       }
     }, 100); // Small delay to prioritize navigation
 
@@ -622,21 +666,12 @@ export default function ReaderPage() {
 
   useEffect(() => {
     return () => {
-      if (subscriptionRef.current) {
-        subscriptionStateRef.current = 'stopping';
-        subscriptionRef.current.stop();
-        subscriptionRef.current = null;
-        subscriptionStateRef.current = 'idle';
-      }
-      const timeoutRef = setupSubscriptionTimeoutRef.current;
-      if (timeoutRef) {
-        clearTimeout(timeoutRef);
-      }
+      stopFeedSubscriptions();
       if (loadingTimeoutRef.current) {
         clearTimeout(loadingTimeoutRef.current);
       }
     };
-  }, []);
+  }, [stopFeedSubscriptions]);
 
   // Reset navigation state when returning to reader page
   useEffect(() => {
