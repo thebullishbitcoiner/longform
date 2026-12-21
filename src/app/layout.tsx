@@ -7,6 +7,7 @@ import { BlogProvider } from "@/contexts/BlogContext";
 import { PlatformStatusProvider } from "@/contexts/PlatformStatusContext";
 import { GlobalErrorHandler } from "@/components/GlobalErrorHandler";
 import PullToRefresh from "@/components/PullToRefresh";
+import TabBar from "@/components/TabBar";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"] });
@@ -17,6 +18,8 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   themeColor: '#000000',
+  // Expose safe-area insets (iPhone home indicator) for the bottom tab bar.
+  viewportFit: 'cover',
 };
 
 export const metadata: Metadata = {
@@ -55,7 +58,9 @@ export default function RootLayout({
               <PullToRefresh />
               <Header />
               {children}
+              <TabBar />
               <Toaster
+              containerClassName="app-toaster"
               position="bottom-left"
               toastOptions={{
                 style: {

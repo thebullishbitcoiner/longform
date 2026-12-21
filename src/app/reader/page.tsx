@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, memo, useRef, useCallback, useMemo } from 'react';
+import { useState, useEffect, memo, useRef, useCallback, useMemo, Suspense } from 'react';
 import { useNostr } from '@/contexts/NostrContext';
 import { useBlog, BlogPost } from '@/contexts/BlogContext';
 import toast from 'react-hot-toast';
@@ -11,7 +11,7 @@ import { NDKRelaySet, NDKSubscription, type NDKEvent } from '@nostr-dev-kit/ndk'
 import { BookmarkIcon } from '@heroicons/react/24/outline';
 import { BookmarkIcon as BookmarkSolidIcon } from '@heroicons/react/24/solid';
 import ErrorBoundary from '@/components/ErrorBoundary';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { generateNip05Url, getUserIdentifier } from '@/utils/nostr';
 import { AuthGuard } from '@/components/AuthGuard';
 import { CONTACT_LIST_RELAYS } from '@/config/relays';
@@ -290,7 +290,22 @@ const logError = (error: Error, context: string) => {
   }
 };
 
-export default function ReaderPage() {
+const FILTERS: ReaderFilter[] = ['all', 'unread', 'read', 'saved'];
+
+function filterFromParam(value: string | null): ReaderFilter {
+  return FILTERS.includes(value as ReaderFilter) ? (value as ReaderFilter) : 'all';
+}
+
+// useSearchParams needs a Suspense boundary in the app router.
+export default function ReaderPageWithSuspense() {
+  return (
+    <Suspense fallback={null}>
+      <ReaderPage />
+    </Suspense>
+  );
+}
+
+function ReaderPage() {
   // Add error boundary for the entire component
   useEffect(() => {
     const handleError = (event: ErrorEvent) => {
@@ -316,7 +331,16 @@ export default function ReaderPage() {
   
   // Declare all state variables first
   const [follows, setFollows] = useState<string[]>([]);
-  const [filter, setFilter] = useState<ReaderFilter>('all');
+  // The filter lives in the URL (/reader?filter=saved) so it can be linked to,
+  // e.g. from the bottom tab bar, and survives a refresh.
+  const searchParams = useSearchParams();
+  const filter = filterFromParam(searchParams.get('filter'));
+  const setFilter = useCallback(
+    (next: ReaderFilter) => {
+      router.replace(next === 'all' ? '/reader' : `/reader?filter=${next}`, { scroll: false });
+    },
+    [router]
+  );
   const [isLoadingFollows, setIsLoadingFollows] = useState(false);
   const [isLoadingPosts, setIsLoadingPosts] = useState(false);
   const [renderError, setRenderError] = useState<string | null>(null);

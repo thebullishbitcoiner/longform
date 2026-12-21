@@ -2557,7 +2557,7 @@
 /* Floating Pencil Icon - Always Visible */
 .floatingPencil {
   position: fixed;
-  bottom: 20px;
+  bottom: calc(20px + var(--tabbar-height, 0px));
   right: 20px;
   width: 48px;
   height: 48px;
@@ -2590,7 +2590,7 @@
 /* Pencil Menu */
 .pencilMenu {
   position: fixed;
-  bottom: 80px;
+  bottom: calc(80px + var(--tabbar-height, 0px));
   right: 20px;
   background-color: var(--background);
   border: 1px solid var(--border);
@@ -2634,7 +2634,7 @@
 /* Highlight Mode Status Bar */
 .highlightModeStatus {
   position: fixed;
-  bottom: 20px;
+  bottom: calc(20px + var(--tabbar-height, 0px));
   left: 50%;
   transform: translateX(-50%);
   background-color: rgba(139, 92, 246, 0.3);

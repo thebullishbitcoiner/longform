@@ -250,3 +250,15 @@ body {
 .beta-notice a:hover {
   color: #8b5cf6;
 }
+
+/* Keep toasts above the bottom tab bar in the installed app */
+html.has-tabbar .app-toaster {
+  bottom: calc(16px + var(--tabbar-height)) !important;
+}
+
+/* viewport-fit=cover (for the tab bar's home-indicator inset) lets content
+   reach under the notch in landscape: keep it clear on the sides. */
+body {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
