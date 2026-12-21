@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeftIcon, PhotoIcon, PencilIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, EyeIcon, PhotoIcon, PencilIcon, UserIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { Draft, saveLastDraft, getLastDraft, clearLastDraft, hasUnsavedDraft } from '@/utils/storage';
 import { use } from 'react';
 import Editor, { EditorRef } from '@/components/Editor';
@@ -160,6 +160,55 @@ const PreviewModal = ({ draft, editorRef, onClose }: {
           </button>
         </div>
         <div className="preview-modal-body">
+          <section className="preview-cards" aria-label="Card preview">
+            <h3 className="preview-section-title">In feeds and on your profile</h3>
+            <p className="preview-section-hint">
+              Cards crop the cover image to fit. The article page shows it uncropped.
+            </p>
+            <div className="preview-cards-row">
+              {([
+                { variant: 'desktop', label: 'Desktop' },
+                { variant: 'mobile', label: 'Mobile' },
+              ] as const).map(({ variant, label }) => (
+                <figure key={variant} className={`preview-card-frame preview-card-frame-${variant}`}>
+                  <figcaption className="preview-card-label">{label}</figcaption>
+                  <div className={`preview-card preview-card-${variant}`}>
+                    {draft.coverImage && (
+                      <div className="preview-card-image">
+                        <Image
+                          src={draft.coverImage}
+                          alt={draft.title}
+                          width={400}
+                          height={300}
+                          unoptimized
+                        />
+                      </div>
+                    )}
+                    <div className="preview-card-content">
+                      <div className="preview-card-byline">
+                        <span className="preview-card-avatar">
+                          {currentUser?.picture ? (
+                            <Image src={currentUser.picture} alt="" width={22} height={22} unoptimized />
+                          ) : (
+                            <UserIcon />
+                          )}
+                        </span>
+                        <span className="preview-card-author">{authorDisplay}</span>
+                      </div>
+                      <h4 className="preview-card-title">{draft.title || 'Untitled'}</h4>
+                      {draft.summary && <p className="preview-card-summary">{draft.summary}</p>}
+                      <time className="preview-card-date">{new Date().toLocaleDateString()}</time>
+                    </div>
+                  </div>
+                </figure>
+              ))}
+            </div>
+            {!draft.coverImage && (
+              <p className="preview-section-hint">No cover image set, so cards show text only.</p>
+            )}
+          </section>
+
+          <h3 className="preview-section-title preview-section-title-article">Article page</h3>
           <article className="preview-post">
             {draft.coverImage && (
               <div className="preview-post-image">
@@ -308,6 +357,17 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
   const [coverImageUrl, setCoverImageUrl] = useState('');
   const [showEditorActionsMenu, setShowEditorActionsMenu] = useState(false);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
+
+  // Open the preview with the editor's latest content (used by the floating
+  // Preview button and the actions menu).
+  const openPreview = useCallback(() => {
+    const currentContent = editorRef.current?.getContent();
+    if (currentContent) {
+      setDraft((prev) => (prev ? { ...prev, content: currentContent } : prev));
+    }
+    setShowPreviewModal(true);
+    setShowEditorActionsMenu(false);
+  }, []);
 
   // Disable body scroll when modal is open
   useEffect(() => {
@@ -1785,6 +1845,17 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
         ref={editorRef} 
       />
       
+      {/* Always-visible Preview button */}
+      <button
+        type="button"
+        className="floating-preview-button"
+        onClick={openPreview}
+        title="Preview how the post will look"
+      >
+        <EyeIcon className="floating-preview-button-icon" />
+        <span>Preview</span>
+      </button>
+
       {/* Floating Pencil Icon */}
       <div 
         className="floating-pencil-icon"
@@ -1823,18 +1894,7 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
             </button>
           )}
           <button 
-            onClick={() => {
-              // Get latest content from editor before showing preview
-              if (editorRef.current) {
-                const currentContent = editorRef.current.getContent();
-                if (currentContent && draft) {
-                  const updatedDraft = { ...draft, content: currentContent };
-                  setDraft(updatedDraft);
-                }
-              }
-              setShowPreviewModal(true);
-              setShowEditorActionsMenu(false);
-            }} 
+            onClick={openPreview}
             className="editor-action-menu-item"
             title="Preview Post"
           >
