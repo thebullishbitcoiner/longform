@@ -22,7 +22,17 @@ export const metadata: Metadata = {
   title: "Longform._",
   description: "A focused space for Nostr longform.",
   icons: {
-    icon: '/images/long-icon.png',
+    icon: [
+      { url: '/icons/favicon-32.png', sizes: '32x32', type: 'image/png' },
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+    ],
+    apple: [{ url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
+  // iOS "Add to Home Screen": open full-screen with the app's name.
+  appleWebApp: {
+    capable: true,
+    title: 'Longform',
+    statusBarStyle: 'black',
   },
 };
 
