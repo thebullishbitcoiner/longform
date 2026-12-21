@@ -9,6 +9,7 @@ import { resolveNip05, hexToNpub } from '@/utils/nostr';
 import { fetchAuthorEvents, relaysForAuthor } from '@/nostr/authorEvents';
 import { rebroadcast, userWriteRelays } from '@/nostr/rebroadcast';
 import RelayCoverage from '@/components/RelayCoverage';
+import { readingMinutes } from '@/utils/readingTime';
 import { fetchEventsBounded, fetchEventBounded } from '@/utils/ndkFetch';
 import NDK, { NDKEvent } from '@nostr-dev-kit/ndk';
 import Link from 'next/link';
@@ -52,6 +53,8 @@ interface ProfilePost {
   image?: string;
   tags: string[];
   dTag?: string;
+  /** Estimated reading time in minutes, from the article text. */
+  readingMinutes?: number;
   event?: NDKEvent; // Store the original NDKEvent for JSON viewing
 }
 
@@ -78,6 +81,8 @@ export default function ProfilePage() {
   const [posts, setPosts] = useState<ProfilePost[]>([]);
   const [highlights, setHighlights] = useState<ProfileHighlight[]>([]);
   const [loading, setLoading] = useState(true);
+  /** Posts still loading after the profile itself is shown (drives the placeholders). */
+  const [postsLoading, setPostsLoading] = useState(false);
   const [highlightsLoading, setHighlightsLoading] = useState(false);
   const [highlightsLoaded, setHighlightsLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -539,6 +544,7 @@ export default function ProfilePage() {
           image,
           tags,
           dTag,
+          readingMinutes: readingMinutes(event.content),
           event: event, // Store the original NDKEvent
         };
       })
@@ -668,6 +674,10 @@ export default function ProfilePage() {
           }
         }
 
+        // Show the profile now; posts fill in behind placeholder cards.
+        setLoading(false);
+        setPostsLoading(true);
+
         // Check cache first for posts
         const cachedPosts = getCachedPosts(pubkey);
         if (cachedPosts && cachedPosts.length > 0) {
@@ -682,6 +692,7 @@ export default function ProfilePage() {
             image: post.image,
             tags: post.tags,
             dTag: post.dTag,
+            readingMinutes: readingMinutes(post.eventData?.content),
             event: undefined // Don't create synthetic events for cached posts
           })).sort((a, b) => b.published_at - a.published_at);
           
@@ -697,15 +708,20 @@ export default function ProfilePage() {
           }, 100);
         } else {
           // Fetch posts from network if no cache available
-          await fetchAndCachePosts(ndkToUse, pubkey);
+          try {
+            await fetchAndCachePosts(ndkToUse, pubkey);
+          } catch (error) {
+            console.error('Error fetching posts:', error);
+          }
         }
 
-        setLoading(false);
+        setPostsLoading(false);
 
       } catch (error) {
         console.error('Error loading profile:', error);
         setError('Failed to load profile');
         setLoading(false);
+        setPostsLoading(false);
       }
     };
 
@@ -1123,7 +1139,23 @@ export default function ProfilePage() {
   const renderPostsTab = () => (
     <>
       {isOwnProfile && <RelayCoverage />}
-      {posts.length === 0 ? (
+      {postsLoading && posts.length === 0 ? (
+        <div className={styles.postsGrid} aria-busy="true" aria-label="Loading posts">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className={styles.postCardWrapper} aria-hidden="true">
+              <div className={`${styles.postCard} ${styles.skeletonCard}`}>
+                <div className={`${styles.postImage} ${styles.skeleton}`} />
+                <div className={styles.postContent}>
+                  <div className={`${styles.skeleton} ${styles.skeletonTitle}`} />
+                  <div className={`${styles.skeleton} ${styles.skeletonLine}`} />
+                  <div className={`${styles.skeleton} ${styles.skeletonLineShort}`} />
+                  <div className={`${styles.skeleton} ${styles.skeletonMeta}`} />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : posts.length === 0 ? (
         <div className={styles.noPosts}>
           <p>No posts found for this user.</p>
         </div>
@@ -1169,13 +1201,21 @@ export default function ProfilePage() {
                   {post.summary && (
                     <p className={styles.postSummary}>{post.summary}</p>
                   )}
-                  <time className={styles.postDate} dateTime={new Date(post.published_at).toISOString()}>
-                    {new Date(post.published_at).toLocaleDateString(undefined, {
-                      month: 'short',
-                      day: 'numeric',
-                      year: 'numeric',
-                    })}
-                  </time>
+                  <p className={styles.postMeta}>
+                    <time dateTime={new Date(post.published_at).toISOString()}>
+                      {new Date(post.published_at).toLocaleDateString(undefined, {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                      })}
+                    </time>
+                    {post.readingMinutes !== undefined && (
+                      <>
+                        <span aria-hidden="true"> · </span>
+                        {post.readingMinutes} min read
+                      </>
+                    )}
+                  </p>
                 </div>
               </Link>
             </div>

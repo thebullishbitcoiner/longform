@@ -73,7 +73,10 @@
 .profile {
   border-radius: 0.75rem;
   border: 1px solid rgb(39 39 42);
+  /* clip (not hidden) rounds the banner without breaking the sticky tabs;
+     hidden stays as the fallback for browsers without overflow: clip */
   overflow: hidden;
+  overflow: clip;
   background-color: rgba(0, 0, 0, 0.35) !important;
   backdrop-filter: blur(4px);
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
@@ -466,10 +469,61 @@
 
 
 
-.postDate {
+.postMeta {
   display: block;
+  margin: 0;
   font-size: 0.8rem;
   color: rgb(113 113 122);
+}
+
+/* Loading placeholders */
+.skeletonCard {
+  pointer-events: none;
+}
+
+.skeleton {
+  background: linear-gradient(90deg, rgb(24 24 27) 25%, rgb(39 39 42) 37%, rgb(24 24 27) 63%);
+  background-size: 400% 100%;
+  animation: skeletonShimmer 1.4s ease infinite;
+  border-radius: 0.375rem;
+}
+
+.skeletonTitle {
+  height: 1.1rem;
+  width: 80%;
+  margin-bottom: 0.75rem;
+}
+
+.skeletonLine {
+  height: 0.8rem;
+  width: 95%;
+  margin-bottom: 0.5rem;
+}
+
+.skeletonLineShort {
+  height: 0.8rem;
+  width: 60%;
+  margin-bottom: 0.75rem;
+}
+
+.skeletonMeta {
+  height: 0.7rem;
+  width: 35%;
+}
+
+@keyframes skeletonShimmer {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
 }
 
 .postTitle {
@@ -550,7 +604,13 @@
 .tabsHeader {
   display: flex;
   border-bottom: 1px solid rgb(39 39 42);
-  background-color: rgba(0, 0, 0, 0.3) !important;
+  /* Pinned while scrolling the posts / highlights list */
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background-color: rgba(0, 0, 0, 0.85) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 .tabButton {
