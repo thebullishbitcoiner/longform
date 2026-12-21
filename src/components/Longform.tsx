@@ -7,7 +7,7 @@ import { useNostr } from '@/contexts/NostrContext';
 import { KIND_DELETION, KIND_LONGFORM_ARTICLE, KIND_LONGFORM_DRAFT } from '@/nostr/kinds';
 import { nostrDebug } from '@/nostr/debug';
 import { NDKKind, NDKEvent } from '@nostr-dev-kit/ndk';
-import { Nip07Signer } from '@/utils/nip07Signer';
+import { isAppSigner } from '@/nostr/signer';
 import { listDrafts, deleteDraft, type ListedDraft } from '@/nostr/draftWraps';
 import { fetchEventsBounded } from '@/utils/ndkFetch';
 import type { PublishedNote } from '@/types/content';
@@ -131,7 +131,7 @@ export default function Longform() {
 
         // Kick off the NIP-37 draft-wrap lookup in parallel with the legacy subscriptions below
         const wrappedDraftsPromise: Promise<ListedDraft[]> =
-          ndk.signer instanceof Nip07Signer
+          isAppSigner(ndk.signer)
             ? listDrafts(ndk, ndk.signer, pubkey).catch((error) => {
                 console.error('Longform: Failed to load NIP-37 draft wraps:', error);
                 return [] as ListedDraft[];
@@ -487,9 +487,8 @@ export default function Longform() {
     }
 
     try {
-      const nostr = window.nostr;
-      if (!nostr) {
-        toast.error('Nostr extension not found.');
+      if (!isAppSigner(ndk.signer)) {
+        toast.error('No signer available. Please log in again.');
         return;
       }
 
@@ -497,7 +496,7 @@ export default function Longform() {
       const isDraftWrap = !/^[0-9a-f]{64}$/i.test(id);
 
       if (isDraftWrap) {
-        if (!(ndk.signer instanceof Nip07Signer)) {
+        if (!isAppSigner(ndk.signer)) {
           toast.error('NIP-44 capable signer required to delete drafts.');
           return;
         }

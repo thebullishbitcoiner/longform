@@ -1,6 +1,8 @@
+import type { Nip46SessionData } from '@/nostr/nip46';
+
 /**
  * Persisted login session. Like other Nostr web clients, Longform remembers
- * who is logged in (pubkey and login method, never a private key) so a page
+ * who is logged in (pubkey and login method, never the user's private key) so a page
  * refresh restores the session without asking the extension again, and a
  * logout stays logged out until the user logs in again.
  */
@@ -16,7 +18,13 @@ export type SessionProfile = {
 
 export type StoredSession = {
   pubkey: string;
-  method: 'nip07';
+  method: 'nip07' | 'nip46';
+  /**
+   * Remote signer pairing (method 'nip46'). Includes the local client key
+   * the signer app authorised: it can only send requests the signer
+   * approves, and logging out discards it.
+   */
+  nip46?: Nip46SessionData;
   profile?: SessionProfile;
   savedAt: number;
 };
@@ -29,8 +37,18 @@ export function loadSession(): StoredSession | null {
     const raw = localStorage.getItem(SESSION_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as StoredSession;
-    if (parsed?.method !== 'nip07' || !HEX64.test(parsed.pubkey ?? '')) return null;
-    return parsed;
+    if (!HEX64.test(parsed?.pubkey ?? '')) return null;
+    if (parsed.method === 'nip07') return parsed;
+    if (
+      parsed.method === 'nip46' &&
+      HEX64.test(parsed.nip46?.bunkerPubkey ?? '') &&
+      HEX64.test(parsed.nip46?.localKey ?? '') &&
+      Array.isArray(parsed.nip46?.relays) &&
+      parsed.nip46.relays.length > 0
+    ) {
+      return parsed;
+    }
+    return null;
   } catch {
     return null;
   }

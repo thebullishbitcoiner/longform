@@ -2,7 +2,7 @@ import type NDK from '@nostr-dev-kit/ndk';
 import { NDKEvent } from '@nostr-dev-kit/ndk';
 import { verifyEvent, type Event as NostrEvent } from 'nostr-tools';
 import { KIND_EMOJI_LIST, emojiSetCoordinate } from '@/nostr/kinds';
-import { Nip07Signer } from '@/utils/nip07Signer';
+import { isAppSigner } from '@/nostr/signer';
 import { fetchEventsBounded } from '@/utils/ndkFetch';
 import { fetchEmojiSets } from '@/nostr/emojiSets';
 import type { EmojiEntry, EmojiList, EmojiSetRef } from '@/types/emoji';
@@ -56,8 +56,8 @@ async function fetchLatestEmojiListEvent(ndk: NDK, pubkey: string): Promise<NDKE
 async function decryptEmojiListTags(ndk: NDK, event: NDKEvent): Promise<string[][]> {
   if (!event.content) return [];
   const signer = ndk.signer;
-  if (!(signer instanceof Nip07Signer)) {
-    console.warn('[customEmojis] kind-10030 has encrypted content but no Nip07Signer is attached to decrypt it');
+  if (!isAppSigner(signer)) {
+    console.warn('[customEmojis] kind-10030 has encrypted content but no AppSigner is attached to decrypt it');
     return [];
   }
   try {
@@ -118,7 +118,7 @@ export async function loadCustomEmojiList(ndk: NDK, pubkey: string): Promise<Emo
 /** Publishes the list fully NIP-44 self-encrypted, keeping it private like other clients already do. */
 export async function publishCustomEmojiList(ndk: NDK, list: EmojiList): Promise<void> {
   const signer = ndk.signer;
-  if (!(signer instanceof Nip07Signer)) {
+  if (!isAppSigner(signer)) {
     throw new Error('A NIP-07 signer is required to publish an emoji list');
   }
 

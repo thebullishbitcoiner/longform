@@ -17,7 +17,7 @@ import './page.css';
 import { KIND_LONGFORM_ARTICLE, KIND_LONGFORM_DRAFT } from '@/nostr/kinds';
 import { nostrDebug } from '@/nostr/debug';
 import { NDKEvent, NDKKind } from '@nostr-dev-kit/ndk';
-import { Nip07Signer } from '@/utils/nip07Signer';
+import { isAppSigner } from '@/nostr/signer';
 import { loadDraft as loadDraftWrap, saveDraft, deleteDraft } from '@/nostr/draftWraps';
 import { fetchEventBounded } from '@/utils/ndkFetch';
 import Image from 'next/image';
@@ -511,7 +511,7 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
             // entirely for those instead of wasting a relay round trip that can never hit.
             const looksLikeDraftWrapId = !/^[0-9a-f]{64}$/i.test(id);
 
-            if (looksLikeDraftWrapId && ndk.signer instanceof Nip07Signer) {
+            if (looksLikeDraftWrapId && isAppSigner(ndk.signer)) {
               const wrapped = await loadDraftWrap(ndk, ndk.signer, pubkey, id);
               if (wrapped) {
                 const title = wrapped.tags.find(tag => tag[0] === 'title')?.[1] || 'Untitled';
@@ -632,7 +632,7 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
   const signer: NostrSigner = useMemo(() => ({
     getPublicKey: async () => {
       if (!isAuthenticated || !currentUser?.pubkey) {
-        throw new Error('Not authenticated. Please log in with a Nostr extension.');
+        throw new Error('Not authenticated. Please log in.');
       }
       return currentUser.pubkey;
     },
@@ -640,24 +640,16 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
       if (!isAuthenticated || !currentUser?.pubkey) {
         throw new Error('Not authenticated. Please log in with a Nostr extension.');
       }
-      const nostr = window.nostr;
-      if (!nostr) {
-        throw new Error('Nostr extension not found. Please install a Nostr extension.');
+      if (!isAppSigner(ndk?.signer)) {
+        throw new Error('No signer available. Please log in again.');
       }
-      const { sig } = await nostr.signEvent({
-        ...event,
-        pubkey: currentUser.pubkey,
-        id: '', // This will be computed by the uploader
-        sig: ''
-      });
-      return {
-        ...event,
-        pubkey: currentUser.pubkey,
-        id: '', // This will be computed by the uploader
-        sig
-      };
+      // Sign through whichever signer is logged in (extension or remote signer).
+      const ndkEvent = new NDKEvent(ndk, { ...event, pubkey: currentUser.pubkey });
+      await ndkEvent.sign();
+      const raw = ndkEvent.rawEvent();
+      return { ...event, pubkey: currentUser.pubkey, id: ndkEvent.id, sig: raw.sig ?? '' };
     }
-  }), [isAuthenticated, currentUser?.pubkey]);
+  }), [isAuthenticated, currentUser?.pubkey, ndk]);
 
   const uploader = useMemo(() => new NostrBuildUploader({ 
     signer,
@@ -805,7 +797,7 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
     const isTemporaryDraft = updatedDraft.id.startsWith('temp_');
     
     if (isTemporaryDraft) {
-      if (!ndk || !isAuthenticated || !currentUser?.pubkey || !(ndk.signer instanceof Nip07Signer)) {
+      if (!ndk || !isAuthenticated || !currentUser?.pubkey || !isAppSigner(ndk.signer)) {
         toast.error('Please log in to save drafts.');
         return;
       }
@@ -913,7 +905,7 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
       }
     } else {
       // Update existing Nostr draft
-      if (!ndk || !isAuthenticated || !currentUser?.pubkey || !(ndk.signer instanceof Nip07Signer)) {
+      if (!ndk || !isAuthenticated || !currentUser?.pubkey || !isAppSigner(ndk.signer)) {
         toast.error('Please log in to save drafts.');
         return;
       }
@@ -1544,7 +1536,7 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
         draft.kind === KIND_LONGFORM_DRAFT &&
         !draft.id.startsWith('temp_') &&
         currentUser?.pubkey &&
-        ndk.signer instanceof Nip07Signer
+        isAppSigner(ndk.signer)
       ) {
         deleteDraft(ndk, ndk.signer, currentUser.pubkey, draft.id).catch((error) => {
           console.error('Editor: Failed to clean up draft wrap after publish:', error);

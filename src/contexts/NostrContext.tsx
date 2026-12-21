@@ -4,6 +4,8 @@ import NDK, { getRelayListForUser } from '@nostr-dev-kit/ndk';
 import { createContext, useContext, useEffect, useState, ReactNode, useRef, useCallback } from 'react';
 
 import { Nip07Signer } from '@/utils/nip07Signer';
+import type { AppSigner } from '@/nostr/signer';
+import { restoreNip46Signer, type Nip46AppSigner } from '@/nostr/nip46';
 import { DEFAULT_RELAYS } from '@/config/relays';
 import { nostrDebug } from '@/nostr/debug';
 import { hexToNpub } from '@/utils/nostr';
@@ -14,6 +16,7 @@ import {
   saveSession,
   waitForNostrExtension,
   type SessionProfile,
+  type StoredSession,
 } from '@/nostr/session';
 
 const CONNECT_TIMEOUT_MS = 10000;
@@ -93,7 +96,7 @@ const initializeNDK = async (targetNDK: NDK, targetSignature: string): Promise<v
   return connectionPromise;
 };
 
-const swapNDK = (relays: string[], signer?: Nip07Signer): { ndk: NDK; signature: string; changed: boolean } => {
+const swapNDK = (relays: string[], signer?: AppSigner): { ndk: NDK; signature: string; changed: boolean } => {
   const mergedRelays = uniqueRelays(relays);
   const signature = relaySignature(mergedRelays);
 
@@ -132,8 +135,10 @@ interface NostrContextType {
   isConnected: boolean;
   isAuthenticated: boolean;
   currentUser: UserProfile | null;
-  /** Explicit login (user clicked Login): asks the extension, then saves the session. */
+  /** Explicit login with a browser extension (NIP-07): asks the extension, then saves the session. */
   login: () => Promise<boolean>;
+  /** Finish logging in with a remote signer (NIP-46) that has just been paired. */
+  loginWithRemoteSigner: (signer: Nip46AppSigner) => Promise<boolean>;
   refreshRelaySet: () => Promise<void>;
   logout: () => void;
 }
@@ -146,6 +151,7 @@ const NostrContext = createContext<NostrContextType>({
   isAuthenticated: false,
   currentUser: null,
   login: async () => false,
+  loginWithRemoteSigner: async () => false,
   refreshRelaySet: async () => {},
   logout: () => {}
 });
@@ -192,7 +198,7 @@ export function NostrProvider({ children }: NostrProviderProps) {
     currentUserRef.current = currentUser;
   }, [currentUser]);
 
-  const applyRelayPreferences = useCallback(async (pubkey: string, signer?: Nip07Signer): Promise<NDK> => {
+  const applyRelayPreferences = useCallback(async (pubkey: string, signer?: AppSigner): Promise<NDK> => {
     let fromNetwork: string[] = [];
 
     try {
@@ -238,7 +244,8 @@ export function NostrProvider({ children }: NostrProviderProps) {
         nip05: profile.nip05,
       };
       setCurrentUser(userFromSession(pubkey, cached));
-      saveSession({ pubkey, method: 'nip07', profile: cached });
+      const stored = loadSession();
+      if (stored?.pubkey === pubkey) saveSession({ ...stored, profile: cached });
     } catch (error) {
       console.warn('Failed to refresh user profile:', error);
     }
@@ -249,10 +256,14 @@ export function NostrProvider({ children }: NostrProviderProps) {
    * their relays, mark authenticated, then refresh the profile in the background.
    */
   const establishSession = useCallback(
-    async (pubkey: string, profile: SessionProfile | undefined, generation: number): Promise<boolean> => {
+    async (
+      pubkey: string,
+      profile: SessionProfile | undefined,
+      generation: number,
+      signer: AppSigner | undefined
+    ): Promise<boolean> => {
       setCurrentUser(userFromSession(pubkey, profile));
 
-      const signer = window.nostr ? new Nip07Signer(ndkRef.current) : undefined;
       if (signer) ndkRef.current.signer = signer;
 
       const effectiveNDK = await applyRelayPreferences(pubkey, signer);
@@ -267,9 +278,19 @@ export function NostrProvider({ children }: NostrProviderProps) {
   );
 
   const resetAuthState = useCallback(() => {
+    const signer = ndkRef.current.signer as AppSigner | undefined;
+    signer?.stop?.();
     setIsAuthenticated(false);
     setCurrentUser(null);
     ndkRef.current.signer = undefined;
+  }, []);
+
+  /** Rebuild the signer for a saved session (no prompts, no new pairing). */
+  const signerFromSession = useCallback(async (session: StoredSession): Promise<AppSigner | undefined> => {
+    if (session.method === 'nip46' && session.nip46) {
+      return restoreNip46Signer(session.pubkey, session.nip46);
+    }
+    return window.nostr ? new Nip07Signer(ndkRef.current) : undefined;
   }, []);
 
   const logout = useCallback(() => {
@@ -292,7 +313,7 @@ export function NostrProvider({ children }: NostrProviderProps) {
         if (!pubkey || generation !== sessionGenerationRef.current) return false;
 
         saveSession({ pubkey, method: 'nip07' });
-        return await establishSession(pubkey, undefined, generation);
+        return await establishSession(pubkey, undefined, generation, new Nip07Signer(ndkRef.current));
       } catch (error) {
         console.error('Login failed:', error);
         if (generation === sessionGenerationRef.current) {
@@ -311,6 +332,28 @@ export function NostrProvider({ children }: NostrProviderProps) {
     return promise;
   }, [establishSession, resetAuthState]);
 
+  const loginWithRemoteSigner = useCallback(
+    async (signer: Nip46AppSigner): Promise<boolean> => {
+      const generation = ++sessionGenerationRef.current;
+      try {
+        // Replace any previous session's signer (e.g. an extension login).
+        (ndkRef.current.signer as AppSigner | undefined)?.stop?.();
+        saveSession({ pubkey: signer.pubkey, method: 'nip46', nip46: signer.sessionData() });
+        return await establishSession(signer.pubkey, undefined, generation, signer);
+      } catch (error) {
+        console.error('Remote signer login failed:', error);
+        if (generation === sessionGenerationRef.current) {
+          clearSession();
+          resetAuthState();
+        }
+        return false;
+      } finally {
+        setIsAuthLoading(false);
+      }
+    },
+    [establishSession, resetAuthState]
+  );
+
   /**
    * Restore a saved session on page load without prompting. Visitors who never
    * logged in (or logged out) are left alone: no surprise extension prompt.
@@ -327,6 +370,17 @@ export function NostrProvider({ children }: NostrProviderProps) {
     setCurrentUser(userFromSession(session.pubkey, session.profile));
 
     try {
+      if (session.method === 'nip46') {
+        // Remote signer: reconnect with the saved pairing; no extension involved.
+        const signer = await signerFromSession(session);
+        if (generation !== sessionGenerationRef.current) {
+          signer?.stop?.();
+          return;
+        }
+        await establishSession(session.pubkey, session.profile, generation, signer);
+        return;
+      }
+
       const hasExtension = await waitForNostrExtension(3000);
       if (generation !== sessionGenerationRef.current) return;
 
@@ -346,19 +400,19 @@ export function NostrProvider({ children }: NostrProviderProps) {
         console.warn('Nostr extension not detected; restored session without a signer.');
       }
 
-      await establishSession(pubkey, profile, generation);
+      await establishSession(pubkey, profile, generation, hasExtension ? new Nip07Signer(ndkRef.current) : undefined);
     } catch (error) {
       console.error('Failed to restore session:', error);
     } finally {
       if (generation === sessionGenerationRef.current) setIsAuthLoading(false);
     }
-  }, [establishSession]);
+  }, [establishSession, signerFromSession]);
 
   /** Re-reads the current user's NIP-65 relay list and reconnects — used after publishing a new list. */
   const refreshRelaySet = useCallback(async (): Promise<void> => {
     const pubkey = currentUserRef.current?.pubkey;
     if (!pubkey || !ndkRef.current.signer) return;
-    const effectiveNDK = await applyRelayPreferences(pubkey, ndkRef.current.signer as Nip07Signer);
+    const effectiveNDK = await applyRelayPreferences(pubkey, ndkRef.current.signer as AppSigner);
     effectiveNDK.signer = ndkRef.current.signer;
   }, [applyRelayPreferences]);
 
@@ -401,15 +455,22 @@ export function NostrProvider({ children }: NostrProviderProps) {
         resetAuthState();
       } else if (session && session.pubkey !== current) {
         const generation = ++sessionGenerationRef.current;
-        void establishSession(session.pubkey, session.profile, generation);
+        (ndkRef.current.signer as AppSigner | undefined)?.stop?.();
+        void signerFromSession(session).then((signer) => {
+          if (generation !== sessionGenerationRef.current) {
+            signer?.stop?.();
+            return;
+          }
+          void establishSession(session.pubkey, session.profile, generation, signer);
+        });
       }
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
-  }, [establishSession, resetAuthState]);
+  }, [establishSession, resetAuthState, signerFromSession]);
 
   return (
-    <NostrContext.Provider value={{ ndk, isLoading, isAuthLoading, isConnected, isAuthenticated, currentUser, login, refreshRelaySet, logout }}>
+    <NostrContext.Provider value={{ ndk, isLoading, isAuthLoading, isConnected, isAuthenticated, currentUser, login, loginWithRemoteSigner, refreshRelaySet, logout }}>
       {children}
     </NostrContext.Provider>
   );

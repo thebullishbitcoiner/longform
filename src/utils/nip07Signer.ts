@@ -1,7 +1,10 @@
 import NDK from '@nostr-dev-kit/ndk';
-import { NDKSigner, NDKUser, NostrEvent } from '@nostr-dev-kit/ndk';
+import { NDKUser, NostrEvent } from '@nostr-dev-kit/ndk';
+import type { AppSigner } from '@/nostr/signer';
 
-export class Nip07Signer implements NDKSigner {
+/** Signs with a NIP-07 browser extension (window.nostr). */
+export class Nip07Signer implements AppSigner {
+  readonly kind = 'nip07' as const;
   private _pubkey: string | null = null;
   private _ndk: NDK;
 
@@ -51,6 +54,10 @@ export class Nip07Signer implements NDKSigner {
       throw new Error('NIP-04 decryption not available');
     }
     return window.nostr.nip04.decrypt(sender.pubkey, value);
+  }
+
+  supportsNip44(): boolean {
+    return typeof window !== 'undefined' && !!window.nostr?.nip44;
   }
 
   // NIP-44 encryption (self-encryption)

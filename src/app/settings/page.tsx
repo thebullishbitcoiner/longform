@@ -24,7 +24,7 @@ import { hexToNpub } from '@/utils/nostr';
 import { EmojiEntry, EmojiList, EmojiSet } from '@/types/emoji';
 import { FEATURED_EMOJI_SETS } from '@/data/emojiSets';
 import JSZip from 'jszip';
-import { Nip07Signer } from '@/utils/nip07Signer';
+import { isAppSigner } from '@/nostr/signer';
 import { loadPreferredRelays, publishPreferredRelays } from '@/nostr/preferredRelays';
 import { fetchEventsBounded } from '@/utils/ndkFetch';
 import {
@@ -110,7 +110,7 @@ export default function SettingsPage() {
 
     // Load preferred relays (NIP-37 kind 10013) on component mount
     const loadPreferredRelaysFromNostr = useCallback(async () => {
-        if (!currentUser?.pubkey || !(ndk?.signer instanceof Nip07Signer)) return;
+        if (!currentUser?.pubkey || !isAppSigner(ndk?.signer)) return;
         setIsLoadingPreferredRelays(true);
         try {
             const relays = await loadPreferredRelays(ndk, ndk.signer, currentUser.pubkey);
@@ -256,7 +256,7 @@ export default function SettingsPage() {
     };
 
     const publishPreferredRelaysToNostr = async () => {
-        if (!currentUser?.pubkey || !(ndk?.signer instanceof Nip07Signer) || preferredRelays.length === 0) {
+        if (!currentUser?.pubkey || !isAppSigner(ndk?.signer) || preferredRelays.length === 0) {
             toast.error('No preferred relays to publish');
             return;
         }

@@ -2,7 +2,7 @@ import type NDK from '@nostr-dev-kit/ndk';
 import { NDKEvent } from '@nostr-dev-kit/ndk';
 import { verifyEvent, type Event as NostrEvent } from 'nostr-tools';
 import { KIND_DRAFT_WRAP, KIND_LONGFORM_DRAFT } from '@/nostr/kinds';
-import type { Nip07Signer } from '@/utils/nip07Signer';
+import type { AppSigner } from '@/nostr/signer';
 import { DEFAULT_RELAYS } from '@/config/relays';
 import { ensurePreferredRelays, loadPreferredRelays } from './preferredRelays';
 import { fetchEventsBounded } from '@/utils/ndkFetch';
@@ -40,7 +40,7 @@ async function relaySetFor(ndk: NDK, urls: string[]) {
 
 /** Returns null for a deleted (blanked-content) or undecryptable/invalid wrap. */
 async function decryptWrap(
-  signer: Nip07Signer,
+  signer: AppSigner,
   event: NDKEvent,
   authorPubkey: string
 ): Promise<UnsignedDraftEvent | null> {
@@ -66,7 +66,7 @@ async function decryptWrap(
 
 export async function loadDraft(
   ndk: NDK,
-  signer: Nip07Signer,
+  signer: AppSigner,
   pubkey: string,
   id: string
 ): Promise<UnsignedDraftEvent | null> {
@@ -85,7 +85,7 @@ export async function loadDraft(
 
 export async function listDrafts(
   ndk: NDK,
-  signer: Nip07Signer,
+  signer: AppSigner,
   pubkey: string
 ): Promise<ListedDraft[]> {
   const storageRelays = await loadPreferredRelays(ndk, signer, pubkey);
@@ -111,7 +111,7 @@ export async function listDrafts(
 
 export async function saveDraft(
   ndk: NDK,
-  signer: Nip07Signer,
+  signer: AppSigner,
   pubkey: string,
   id: string,
   draft: UnsignedDraftEvent
@@ -136,7 +136,7 @@ export async function saveDraft(
 /** Blanks the wrap's content — per spec, this is how a draft wrap signals deletion. */
 export async function deleteDraft(
   ndk: NDK,
-  signer: Nip07Signer,
+  signer: AppSigner,
   pubkey: string,
   id: string
 ): Promise<void> {

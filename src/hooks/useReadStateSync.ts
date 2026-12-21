@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type NDK from '@nostr-dev-kit/ndk';
 import type { NDKEvent } from '@nostr-dev-kit/ndk';
 import toast from 'react-hot-toast';
-import { Nip07Signer } from '@/utils/nip07Signer';
+import { isAppSigner, type AppSigner } from '@/nostr/signer';
 import { safeSetItem } from '@/utils/storage';
 import {
   decryptReadStateFromEvent,
@@ -50,9 +50,6 @@ function loadPersisted(pubkey: string): PersistedReadSync | null {
   }
 }
 
-function hasNip44(): boolean {
-  return typeof window !== 'undefined' && !!window.nostr?.nip44;
-}
 
 export function useReadStateSync({
   ndk,
@@ -107,10 +104,10 @@ export function useReadStateSync({
     return true;
   }, []);
 
-  const getSigner = useCallback((): Nip07Signer | null => {
-    if (!hasNip44()) return null;
+  /** The logged-in signer, if it can do NIP-44 (extension or remote signer). */
+  const getSigner = useCallback((): AppSigner | null => {
     const signer = ndkRef.current.signer;
-    return signer instanceof Nip07Signer ? signer : null;
+    return isAppSigner(signer) && signer.supportsNip44() ? signer : null;
   }, []);
 
   const clearPublishTimer = useCallback(() => {
@@ -226,13 +223,14 @@ export function useReadStateSync({
 
   useEffect(() => {
     if (!isAuthenticated) return;
-    if (typeof window === 'undefined' || hasNip44()) return;
+    const signer = ndk.signer;
+    if (!isAppSigner(signer) || signer.supportsNip44()) return;
     if (nip44WarnedRef.current) return;
     nip44WarnedRef.current = true;
     toast.error(
       'Your Nostr extension does not support NIP-44. Read/unread state will not sync across devices.'
     );
-  }, [isAuthenticated]);
+  }, [isAuthenticated, ndk]);
 
   // Load the remote state, then follow live updates from other devices.
   useEffect(() => {

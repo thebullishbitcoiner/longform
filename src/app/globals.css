@@ -196,6 +196,24 @@ body {
   transform: translateY(0);
 }
 
+.login-button-secondary {
+  display: block;
+  margin: 0.75rem auto 0;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.login-button-secondary:hover:not(:disabled) {
+  background: rgb(24 24 27);
+}
+
+.login-hint {
+  margin-top: 0.75rem;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
 
 
 /* Beta Notice Styles */

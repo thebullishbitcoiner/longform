@@ -14,7 +14,7 @@ import {
   type BookmarkListState,
 } from '@/nostr/bookmarks';
 import { KIND_BOOKMARK_LIST } from '@/nostr/kinds';
-import { Nip07Signer } from '@/utils/nip07Signer';
+import { isAppSigner, type AppSigner } from '@/nostr/signer';
 
 type BookmarkablePost = { id: string; pubkey: string; dTag?: string };
 
@@ -46,9 +46,9 @@ export function useBookmarks({
   const ndkRef = useRef(ndk);
   ndkRef.current = ndk;
 
-  const getSigner = useCallback((): Nip07Signer | null => {
+  const getSigner = useCallback((): AppSigner | null => {
     const signer = ndkRef.current.signer;
-    return signer instanceof Nip07Signer ? signer : null;
+    return isAppSigner(signer) ? signer : null;
   }, []);
 
   const adopt = useCallback((state: BookmarkListState | null) => {
@@ -129,8 +129,8 @@ export function useBookmarks({
         toast.error('Please log in to save articles for later.');
         return;
       }
-      if (typeof window === 'undefined' || !window.nostr?.nip44) {
-        toast.error('Saving articles privately needs a Nostr extension with NIP-44 support.');
+      if (!getSigner()?.supportsNip44()) {
+        toast.error('Saving articles privately needs a signer with NIP-44 support.');
         return;
       }
 

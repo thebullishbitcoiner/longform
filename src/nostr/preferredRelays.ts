@@ -1,7 +1,7 @@
 import type NDK from '@nostr-dev-kit/ndk';
 import { NDKEvent, NDKKind, NDKRelayList, getRelayListForUser } from '@nostr-dev-kit/ndk';
 import { KIND_PREFERRED_RELAYS } from '@/nostr/kinds';
-import type { Nip07Signer } from '@/utils/nip07Signer';
+import type { AppSigner } from '@/nostr/signer';
 import { DEFAULT_RELAYS } from '@/config/relays';
 import { fetchEventsBounded } from '@/utils/ndkFetch';
 
@@ -34,7 +34,7 @@ async function fetchPreferredRelaysEvent(ndk: NDK, pubkey: string): Promise<NDKE
 /** NIP-37 kind 10013: "the user's preferred relays to store private events like Draft Wraps". */
 export async function loadPreferredRelays(
   ndk: NDK,
-  signer: Nip07Signer,
+  signer: AppSigner,
   pubkey: string
 ): Promise<string[]> {
   const event = await fetchPreferredRelaysEvent(ndk, pubkey);
@@ -53,7 +53,7 @@ export async function loadPreferredRelays(
 /** Per spec: MUST be published to the author's NIP-65 write relays. */
 export async function publishPreferredRelays(
   ndk: NDK,
-  signer: Nip07Signer,
+  signer: AppSigner,
   pubkey: string,
   relayUrls: string[]
 ): Promise<void> {
@@ -80,7 +80,7 @@ export async function publishPreferredRelays(
  */
 export async function ensurePreferredRelays(
   ndk: NDK,
-  signer: Nip07Signer,
+  signer: AppSigner,
   pubkey: string
 ): Promise<string[]> {
   const existing = await loadPreferredRelays(ndk, signer, pubkey);

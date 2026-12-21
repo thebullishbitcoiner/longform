@@ -1,7 +1,7 @@
 import type NDK from '@nostr-dev-kit/ndk';
 import { NDKEvent } from '@nostr-dev-kit/ndk';
 import { KIND_BOOKMARK_LIST, KIND_LONGFORM_ARTICLE, longformArticleCoordinate } from '@/nostr/kinds';
-import type { Nip07Signer } from '@/utils/nip07Signer';
+import type { AppSigner } from '@/nostr/signer';
 
 /**
  * NIP-51 bookmark list (kind 10003), shared with other Nostr clients.
@@ -52,7 +52,7 @@ function parsePrivateTags(plain: string): string[][] | null {
 
 /** Decrypt the private items of a bookmark event; null if they can't be read. */
 export async function decryptPrivateBookmarks(
-  signer: Nip07Signer | null,
+  signer: AppSigner | null,
   event: NDKEvent
 ): Promise<string[][] | null> {
   const content = event.content?.trim() ?? '';
@@ -70,7 +70,7 @@ export async function decryptPrivateBookmarks(
 }
 
 export async function bookmarkStateFromEvent(
-  signer: Nip07Signer | null,
+  signer: AppSigner | null,
   event: NDKEvent
 ): Promise<BookmarkListState> {
   return {
@@ -97,7 +97,7 @@ export function bookmarkedItems(state: BookmarkListState | null): {
 
 export async function loadBookmarkList(
   ndk: NDK,
-  signer: Nip07Signer | null,
+  signer: AppSigner | null,
   pubkey: string
 ): Promise<BookmarkLoadResult> {
   if (ndk.pool.connectedRelays().length === 0) return { status: 'unavailable' };
@@ -159,7 +159,7 @@ export function applyBookmarkChange(
 
 export async function publishBookmarkList(
   ndk: NDK,
-  signer: Nip07Signer,
+  signer: AppSigner,
   next: BookmarkListState
 ): Promise<BookmarkListState> {
   if (next.privateTags === null) throw new Error('Private bookmarks unavailable');

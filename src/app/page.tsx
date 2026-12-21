@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import Longform from '@/components/Longform';
+import RemoteSignerLogin from '@/components/RemoteSignerLogin';
 import { useNostr } from '@/contexts/NostrContext';
 import { safeReturnPath, waitForNostrExtension } from '@/nostr/session';
 
@@ -16,6 +17,7 @@ function returnPathFromUrl(): string | null {
 export default function Home() {
   const { isAuthenticated, isAuthLoading, login } = useNostr();
   const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [showRemoteSigner, setShowRemoteSigner] = useState(false);
   const router = useRouter();
 
   // Once logged in (by clicking Login or a restored session), go back to the
@@ -31,7 +33,9 @@ export default function Home() {
     setIsLoggingIn(true);
     try {
       if (!(await waitForNostrExtension(1500))) {
-        toast.error('Please install a Nostr extension (like nos2x, Alby, or similar) to login.');
+        // No extension (common on phones): offer a remote signer instead.
+        toast('No Nostr extension found. You can log in with a signer app instead.');
+        setShowRemoteSigner(true);
         return;
       }
       const success = await login();
@@ -69,8 +73,19 @@ export default function Home() {
               disabled={isLoggingIn}
               aria-busy={isLoggingIn}
             >
-              {isLoggingIn ? 'Logging in...' : 'Login with Nostr'}
+              {isLoggingIn ? 'Logging in...' : 'Login with extension'}
             </button>
+            <button
+              onClick={() => setShowRemoteSigner(true)}
+              className="login-button login-button-secondary"
+              disabled={isLoggingIn}
+            >
+              Login with remote signer
+            </button>
+            <p className="login-hint">
+              Remote signers (Amber, nsec.app, bunker links) work on phones without an extension.
+            </p>
+            {showRemoteSigner && <RemoteSignerLogin onClose={() => setShowRemoteSigner(false)} />}
             <div className="beta-notice">
               <p>This app is currently in beta testing.</p>
               <p>If you have any issues, submit it on <a href="https://github.com/thebullishbitcoiner/longform/issues" target="_blank" rel="noopener noreferrer">GitHub</a> or @ me on <a href="https://njump.me/npub15ypxpg429uyjmp0zczuza902chuvvr4pn35wfzv8rx6cej4z8clq6jmpcx" target="_blank" rel="noopener noreferrer">Nostr</a>.</p>

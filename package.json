@@ -1,6 +1,6 @@
 {
   "name": "longform",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -27,6 +27,7 @@
     "jszip": "^3.10.1",
     "next": "15.3.8",
     "nostr-tools": "^2.15.0",
+    "qrcode-generator": "^1.5.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-hot-toast": "^2.5.2",

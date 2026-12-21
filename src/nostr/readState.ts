@@ -2,7 +2,7 @@ import type NDK from '@nostr-dev-kit/ndk';
 import { NDKEvent } from '@nostr-dev-kit/ndk';
 import { verifyEvent, type Event as NostrEvent } from 'nostr-tools';
 import { KIND_APP_SPECIFIC_DATA } from '@/nostr/kinds';
-import type { Nip07Signer } from '@/utils/nip07Signer';
+import type { AppSigner } from '@/nostr/signer';
 
 /** NIP-78 `d` tag for replaceable read-state document */
 export const READ_STATE_D_TAG = 'longform';
@@ -41,7 +41,7 @@ export function pickLatestReadStateEvent(events: NDKEvent[]): NDKEvent | null {
  * treat that as "nothing is read", or a later publish would wipe the list.
  */
 export async function decryptReadStateFromEvent(
-  signer: Nip07Signer,
+  signer: AppSigner,
   event: NDKEvent,
   authorPubkey: string
 ): Promise<Set<string> | null> {
@@ -85,7 +85,7 @@ const READ_STATE_LOAD_TIMEOUT_MS = 10000;
 
 export async function loadRemoteReadState(
   ndk: NDK,
-  signer: Nip07Signer,
+  signer: AppSigner,
   pubkey: string
 ): Promise<ReadStateLoadResult> {
   if (ndk.pool.connectedRelays().length === 0) return { status: 'unavailable' };
@@ -114,7 +114,7 @@ export async function loadRemoteReadState(
 
 export async function publishReadState(
   ndk: NDK,
-  signer: Nip07Signer,
+  signer: AppSigner,
   readIds: Set<string>,
   createdAt: number = Math.floor(Date.now() / 1000)
 ): Promise<void> {
