@@ -31,36 +31,57 @@ export async function relaysForAuthor(ndk: NDK, pubkey: string): Promise<string[
   );
 }
 
-/** Query a single relay, resolving with whatever arrived by EOSE, CLOSED (e.g. auth required) or the timeout. */
-function queryRelay(ndk: NDK, url: string, filters: NDKFilter[], timeoutMs: number): Promise<NDKEvent[]> {
+export type RelayQueryResult = {
+  url: string;
+  /** 'eose': the relay finished; anything else means its answer may be incomplete. */
+  status: 'eose' | 'closed' | 'timeout';
+  reason?: string;
+  events: NDKEvent[];
+};
+
+/** Query a single relay, resolving by EOSE, CLOSED (e.g. auth required) or the timeout. */
+function queryRelay(ndk: NDK, url: string, filters: NDKFilter[], timeoutMs: number): Promise<RelayQueryResult> {
   return new Promise((resolve) => {
     const events: NDKEvent[] = [];
     let finished = false;
-    const finish = () => {
+    let closedReason: string | undefined;
+    const finish = (status: RelayQueryResult['status']) => {
       if (finished) return;
       finished = true;
       clearTimeout(timer);
       sub.stop();
-      resolve(events);
+      resolve({ url, status, reason: closedReason, events });
     };
-    let timer = setTimeout(finish, timeoutMs);
+    let timer = setTimeout(() => finish(closedReason ? 'closed' : 'timeout'), timeoutMs);
     const sub = ndk.subscribe(
       filters,
       { closeOnEose: true, groupable: false, relaySet: NDKRelaySet.fromRelayUrls([url], ndk) },
-      { onEvent: (event: NDKEvent) => void events.push(event), onEose: finish }
+      { onEvent: (event: NDKEvent) => void events.push(event), onEose: () => finish('eose') }
     );
     // Relays that refuse the query send CLOSED, not EOSE. If it's our own relay
     // asking for NIP-42 auth, NDK authenticates and re-sends the query: keep
     // waiting (a little longer, signing may need a prompt) instead of giving up.
     sub.on('closed', (_relay: unknown, reason: string) => {
+      closedReason = reason;
       if (isAuthRequired(reason) && ndk.signer && canAuthTo(url)) {
         clearTimeout(timer);
-        timer = setTimeout(finish, AUTH_WAIT_MS);
+        timer = setTimeout(() => finish('closed'), AUTH_WAIT_MS);
         return;
       }
-      finish();
+      finish('closed');
     });
   });
+}
+
+/** Ask every relay separately; one result per relay. */
+export function queryEachRelay(
+  ndk: NDK,
+  filters: NDKFilter | NDKFilter[],
+  relayUrls: string[],
+  timeoutMs: number = PER_RELAY_TIMEOUT_MS
+): Promise<RelayQueryResult[]> {
+  const list = Array.isArray(filters) ? filters : [filters];
+  return Promise.all(relayUrls.map((url) => queryRelay(ndk, url, list, timeoutMs)));
 }
 
 /** Ask every relay separately and merge, keeping the newest version of replaceable events. */
@@ -70,10 +91,9 @@ export async function fetchFromEachRelay(
   relayUrls: string[],
   timeoutMs: number = PER_RELAY_TIMEOUT_MS
 ): Promise<NDKEvent[]> {
-  const list = Array.isArray(filters) ? filters : [filters];
-  const perRelay = await Promise.all(relayUrls.map((url) => queryRelay(ndk, url, list, timeoutMs)));
+  const perRelay = await queryEachRelay(ndk, filters, relayUrls, timeoutMs);
   const merged = new Map<string, NDKEvent>();
-  for (const events of perRelay) {
+  for (const { events } of perRelay) {
     for (const event of events) {
       const key = event.deduplicationKey();
       const existing = merged.get(key);

@@ -7,6 +7,8 @@ import { usePlatformStatus } from '@/contexts/PlatformStatusContext';
 import { loadProfileBackground } from '@/nostr/profileData';
 import { resolveNip05, hexToNpub } from '@/utils/nostr';
 import { fetchAuthorEvents, relaysForAuthor } from '@/nostr/authorEvents';
+import { rebroadcast, userWriteRelays } from '@/nostr/rebroadcast';
+import RelayCoverage from '@/components/RelayCoverage';
 import { fetchEventsBounded, fetchEventBounded } from '@/utils/ndkFetch';
 import NDK, { NDKEvent } from '@nostr-dev-kit/ndk';
 import Link from 'next/link';
@@ -69,7 +71,7 @@ type TabType = 'posts' | 'highlights';
 
 export default function ProfilePage() {
   const params = useParams();
-  const { ndk: contextNdk, isAuthenticated } = useNostr();
+  const { ndk: contextNdk, isAuthenticated, currentUser } = useNostr();
   const { getAuthorProfile, fetchProfileOnce } = useBlog();
   const { checkProStatus, checkLegendStatus } = usePlatformStatus();
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -1087,8 +1089,40 @@ export default function ProfilePage() {
     handleConfirmModalClose();
   };
 
+  const isOwnProfile = isAuthenticated && !!currentUser?.pubkey && currentUser.pubkey === profile?.pubkey;
+
+  /** Rebroadcast one article, unchanged, to the user's own relays. */
+  const handleRebroadcastPost = async (postId: string) => {
+    const post = posts.find((p) => p.id === postId);
+    if (!post?.event || !currentUser?.pubkey) {
+      toast.error('Could not find this article to rebroadcast.');
+      return;
+    }
+    const toastId = toast.loading('Rebroadcasting…');
+    try {
+      const relays = await userWriteRelays(contextNdk, currentUser.pubkey);
+      if (relays.length === 0) {
+        toast.error('You have no relay list. Add your relays in Settings first.', { id: toastId });
+        return;
+      }
+      const result = await rebroadcast(contextNdk, relays.map((url) => ({ url, events: [post.event!] })));
+      if (result.failed.length === 0) {
+        toast.success(`Sent to ${result.sent} relay${result.sent === 1 ? '' : 's'}`, { id: toastId });
+      } else {
+        toast.error(
+          `Sent to ${result.sent}; refused by ${result.failed.map((f) => f.url.replace(/^wss?:\/\//, '')).join(', ')}`,
+          { id: toastId }
+        );
+      }
+    } catch (error) {
+      console.error('Rebroadcast failed:', error);
+      toast.error('Rebroadcast failed.', { id: toastId });
+    }
+  };
+
   const renderPostsTab = () => (
     <>
+      {isOwnProfile && <RelayCoverage />}
       {posts.length === 0 ? (
         <div className={styles.noPosts}>
           <p>No posts found for this user.</p>
@@ -1336,6 +1370,18 @@ export default function ProfilePage() {
               }}
             >
               Copy Note ID
+            </button>
+          )}
+          {contextMenu.postId && isOwnProfile && (
+            <button
+              className={styles.contextMenuItem}
+              onClick={() => {
+                const postId = contextMenu.postId!;
+                closeContextMenu();
+                void handleRebroadcastPost(postId);
+              }}
+            >
+              Rebroadcast
             </button>
           )}
           {contextMenu.highlightId && (
