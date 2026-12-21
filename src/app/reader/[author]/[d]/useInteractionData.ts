@@ -494,6 +494,11 @@ export function useInteractionData({
     [enrichProfile, getArticleCoordinate, ndk]
   );
 
+  /** Drop the cached zap list so the next open re-fetches (e.g. after the user zaps). */
+  const invalidateZapCache = useCallback((targetPostId: string) => {
+    zapDataCacheRef.current.delete(targetPostId);
+  }, []);
+
   /** Drop the cached repost list so the next open re-fetches (e.g. after the user reposts). */
   const invalidateRepostCache = useCallback((targetPostId: string) => {
     repostDataCacheRef.current.delete(targetPostId);
@@ -674,5 +679,6 @@ export function useInteractionData({
     handleReactionsClick,
     refreshReactionStats: fetchReactionStats,
     invalidateRepostCache,
+    invalidateZapCache,
   };
 }

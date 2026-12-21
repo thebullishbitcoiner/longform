@@ -16,6 +16,8 @@ interface ArticleEngagementProps {
   onCommentIconClick: () => void;
   onRepostIconClick: () => void;
   isSubmittingRepost: boolean;
+  onZapIconClick: () => void;
+  isZapping: boolean;
 }
 
 export default function ArticleEngagement({
@@ -32,6 +34,8 @@ export default function ArticleEngagement({
   onCommentIconClick,
   onRepostIconClick,
   isSubmittingRepost,
+  onZapIconClick,
+  isZapping,
 }: ArticleEngagementProps) {
   return (
     <>
@@ -51,7 +55,12 @@ export default function ArticleEngagement({
       </div>
 
       <div className={styles.actionIcons}>
-        <BoltIcon className={styles.actionIcon} />
+        <BoltIcon
+          className={`${styles.actionIcon} ${isZapping ? styles.actionIconLoading : ''}`}
+          onClick={onZapIconClick}
+          role="button"
+          aria-label="Zap"
+        />
         <HeartIcon
           className={`${styles.actionIcon} ${isSubmittingHeartReaction ? styles.actionIconLoading : ''}`}
           onClick={onHeartClick}

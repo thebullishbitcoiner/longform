@@ -40,6 +40,8 @@ import { useEmojiReactions } from './useEmojiReactions';
 import { useHighlightSelection } from './useHighlightSelection';
 import { useInteractionData } from './useInteractionData';
 import { useRepost } from './useRepost';
+import { useZap } from './useZap';
+import ZapModal from './ZapModal';
 import ConfirmModal from '@/components/ConfirmModal';
 import type { ReactionData, RepostData, ZapData } from './interactionTypes';
 import styles from './page.module.css';
@@ -102,6 +104,7 @@ export default function BlogPost() {
     handleReactionsClick,
     refreshReactionStats,
     invalidateRepostCache,
+    invalidateZapCache,
   } = useInteractionData({
     ndk: ndkToUse,
     postId: post?.id,
@@ -187,6 +190,29 @@ export default function BlogPost() {
     onReposted: handleReposted,
   });
 
+  const handleZapped = useCallback(
+    async (zappedPostId: string) => {
+      invalidateZapCache(zappedPostId);
+      await refreshReactionStats(zappedPostId);
+    },
+    [invalidateZapCache, refreshReactionStats]
+  );
+
+  const {
+    showZapModal,
+    setShowZapModal,
+    isZapping,
+    handleZapIconClick,
+    sendZap,
+  } = useZap({
+    post,
+    isAuthenticated,
+    writeNdk: contextNdk,
+    readNdk: ndkToUse,
+    dParam: typeof params.d === 'string' ? decodeURIComponent(params.d) : undefined,
+    onZapped: handleZapped,
+  });
+
   // Comment icon: open the comment form, then bring it into view and focus it.
   const handleCommentIconClick = useCallback(() => {
     handleCommentButtonClick();
@@ -203,7 +229,9 @@ export default function BlogPost() {
       showReactionsModal ||
       showRepostsModal ||
       jsonModal.isOpen ||
-      showEmojiModal;
+      showEmojiModal ||
+      showZapModal ||
+      showRepostConfirm;
 
     if (!modalOpen) {
       return;
@@ -226,6 +254,8 @@ export default function BlogPost() {
     showRepostsModal,
     jsonModal.isOpen,
     showEmojiModal,
+    showZapModal,
+    showRepostConfirm,
   ]);
 
   const openCommentJson = useCallback((eventId: string) => {
@@ -902,6 +932,8 @@ export default function BlogPost() {
       onCommentIconClick={handleCommentIconClick}
       onRepostIconClick={handleRepostIconClick}
       isSubmittingRepost={isSubmittingRepost}
+      onZapIconClick={handleZapIconClick}
+      isZapping={isZapping}
     />
   );
 
@@ -996,6 +1028,14 @@ export default function BlogPost() {
         isLoadingReposts={isLoadingReposts}
         repostData={repostData}
         onRepostJson={openRepostJson}
+      />
+
+      <ZapModal
+        isOpen={showZapModal}
+        onClose={() => setShowZapModal(false)}
+        onZap={(amountSats, comment) => void sendZap(amountSats, comment)}
+        isZapping={isZapping}
+        authorName={authorDisplayName}
       />
 
       <ConfirmModal
