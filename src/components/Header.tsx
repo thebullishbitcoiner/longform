@@ -165,15 +165,15 @@ const Header: React.FC = () => {
             <XMarkIcon className="menu-icon" />
           </button>
           <div className="menu-items">
-            <Link href="/" className="menu-link" onClick={handleLinkClick}>
+            <Link href="/" className="menu-link menu-link-tab" onClick={handleLinkClick}>
               Home
             </Link>
             {isAuthenticated && getUserProfileUrl() && (
-              <Link href={getUserProfileUrl()!} className="menu-link" onClick={handleLinkClick}>
+              <Link href={getUserProfileUrl()!} className="menu-link menu-link-tab" onClick={handleLinkClick}>
                 Profile
               </Link>
             )}
-            <Link href="/reader" className="menu-link" onClick={handleLinkClick}>
+            <Link href="/reader" className="menu-link menu-link-tab" onClick={handleLinkClick}>
               Reader
             </Link>
             {isAuthenticated && (
@@ -182,7 +182,7 @@ const Header: React.FC = () => {
               </Link>
             )}
             {isAuthenticated && (
-              <Link href="/dashboard" className="menu-link" onClick={handleLinkClick}>
+              <Link href="/dashboard" className="menu-link menu-link-tab" onClick={handleLinkClick}>
                 Dashboard
               </Link>
             )}

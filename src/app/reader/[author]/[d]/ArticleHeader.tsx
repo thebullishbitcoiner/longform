@@ -27,6 +27,8 @@ interface ArticleHeaderProps {
   totalZapCount: number;
   onOpenAllZaps: () => void;
   engagement: React.ReactNode;
+  /** Shown at the end of the author and date row (reading settings). */
+  readerControls?: React.ReactNode;
 }
 
 export default function ArticleHeader({
@@ -37,6 +39,7 @@ export default function ArticleHeader({
   totalZapCount,
   onOpenAllZaps,
   engagement,
+  readerControls,
 }: ArticleHeaderProps) {
   return (
     <>
@@ -78,6 +81,7 @@ export default function ArticleHeader({
               </time>
             </div>
           </div>
+          {readerControls}
         </div>
 
         {post.tags.length > 0 && (

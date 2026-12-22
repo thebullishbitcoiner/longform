@@ -6,7 +6,7 @@
 }
 
 .settings-header h1 {
-  font-size: 2.5rem;
+  font-size: var(--fs-5xl);
   font-weight: 700;
   color: #ffffff;
   margin-bottom: 0.5rem;
@@ -58,7 +58,7 @@
 
 .section-header h2 {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: var(--fs-2xl);
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -124,7 +124,7 @@
 
 .modal-header h3 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -230,7 +230,7 @@
   border-radius: 0.375rem;
   background-color: var(--bg-primary);
   color: var(--text-primary);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
 }
 
 .relay-url-input:focus {
@@ -245,7 +245,7 @@
   border-radius: 0.375rem;
   background-color: var(--bg-primary);
   color: var(--text-primary);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   min-width: 150px;
 }
 
@@ -263,7 +263,7 @@
   border: 1px solid var(--border);
   padding: 0.75rem 1.5rem;
   border-radius: 0.375rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
@@ -352,7 +352,7 @@
 
 .relay-url {
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   color: var(--text-primary);
   word-break: break-all;
 }
@@ -360,7 +360,7 @@
 .policy-badge {
   padding: 0.25rem 0.75rem;
   border-radius: 1rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.025em;
@@ -403,7 +403,7 @@
   border-radius: 0.25rem;
   background-color: var(--bg-primary);
   color: var(--text-primary);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
 }
 
 .policy-select-small:focus {
@@ -417,7 +417,7 @@
   color: var(--text-primary);
   border: 1px solid var(--border);
   border-radius: 0.25rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
@@ -467,7 +467,7 @@
 
 .relay-info-box h3 {
   margin: 0 0 1rem 0;
-  font-size: 1.125rem;
+  font-size: var(--fs-lg);
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -501,7 +501,7 @@
 
 .auth-required h1 {
   margin-bottom: 1rem;
-  font-size: 1.875rem;
+  font-size: var(--fs-3xl);
   font-weight: 700;
   color: var(--text-primary);
 }
@@ -509,13 +509,13 @@
 .auth-required p {
   margin-bottom: 2rem;
   color: var(--text-secondary);
-  font-size: 1.125rem;
+  font-size: var(--fs-lg);
 }
 
 /* Responsive Design */
 @media (max-width: 768px) {
   .settings-header h1 {
-    font-size: 1.75rem;
+    font-size: var(--fs-3xl);
   }
   
   .settings-section {
@@ -523,7 +523,7 @@
   }
   
   .section-header h2 {
-    font-size: 1.25rem;
+    font-size: var(--fs-xl);
   }
   
   .form-row {
@@ -560,7 +560,7 @@
   
   .permission-badge {
     padding: 0.125rem 0.375rem;
-    font-size: 0.625rem;
+    font-size: var(--fs-xs);
     min-width: 1.25rem;
     text-align: center;
   }
@@ -603,7 +603,7 @@
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
 }
 
 .sync-button {
@@ -645,7 +645,7 @@
 .permission-badge {
   padding: 0.25rem 0.5rem;
   border-radius: 0.25rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   font-weight: 500;
 }
 
@@ -673,7 +673,7 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   color: var(--text-secondary);
   cursor: pointer;
 }
@@ -706,7 +706,7 @@
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
 }
 
 .save-button:hover:not(:disabled) {
@@ -730,7 +730,7 @@
 .cache-info p {
   margin: 0.5rem 0;
   color: var(--text-secondary);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
 }
 
 .cache-info strong {
@@ -757,7 +757,7 @@
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
 }
 
 .cleanup-button {
@@ -813,7 +813,7 @@
   padding: 1rem 1.5rem;
   background-color: var(--bg-secondary);
   border-bottom: 1px solid var(--border);
-  font-size: 1rem;
+  font-size: var(--fs-base);
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -844,13 +844,13 @@
 
 .cache-key {
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   color: var(--text-primary);
   word-break: break-all;
 }
 
 .cache-size {
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
   font-weight: 500;
 }
@@ -1030,7 +1030,7 @@
 }
 
 .emoji-fallback {
-  font-size: 1.5rem;
+  font-size: var(--fs-2xl);
   color: var(--text-secondary);
 }
 
@@ -1047,12 +1047,12 @@
   font-weight: 600;
   color: var(--text-primary);
   margin-bottom: 0.25rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
 }
 
 .emoji-url {
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
   word-break: break-all;
 }
@@ -1103,7 +1103,7 @@
 .form-group label {
   font-weight: 600;
   color: var(--text-primary);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
 }
 
 .emoji-input {
@@ -1112,7 +1112,7 @@
   border-radius: 0.375rem;
   background-color: var(--bg-primary);
   color: var(--text-primary);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
 }
 
 .emoji-input:focus {
@@ -1130,7 +1130,7 @@
 .emoji-preview-section label {
   font-weight: 600;
   color: var(--text-primary);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
 }
 
 .emoji-preview-container {
@@ -1152,7 +1152,7 @@
 }
 
 .emoji-preview-fallback {
-  font-size: 2rem;
+  font-size: var(--fs-4xl);
   color: var(--text-secondary);
 }
 
@@ -1162,7 +1162,7 @@
 
 .emoji-preview-placeholder {
   color: var(--text-secondary);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   text-align: center;
 }
 
@@ -1184,7 +1184,7 @@
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
 }
 
 .cancel-button:hover {
@@ -1200,7 +1200,7 @@
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
 }
 
 .add-emoji-submit-button:hover:not(:disabled) {
@@ -1288,7 +1288,7 @@
   color: var(--text-primary);
   border: 1px solid var(--border);
   border-radius: 0.375rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
@@ -1307,7 +1307,7 @@
 
 .selection-count {
   color: var(--text-secondary);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   font-weight: 500;
 }
 
@@ -1363,13 +1363,13 @@
 .post-title {
   font-weight: 600;
   color: var(--text-primary);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   line-height: 1.4;
   word-break: break-word;
 }
 
 .post-meta {
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
   line-height: 1.4;
 }
@@ -1394,7 +1394,7 @@
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
 }
 
 .create-backup-button:hover:not(:disabled) {
@@ -1470,11 +1470,11 @@
 /* Extra small screens */
 @media (max-width: 480px) {
   .settings-header h1 {
-    font-size: 1.5rem;
+    font-size: var(--fs-2xl);
   }
   
   .section-header h2 {
-    font-size: 1.125rem;
+    font-size: var(--fs-lg);
   }
 }
 
@@ -1495,7 +1495,7 @@
 .modal-description {
   margin: 0;
   color: var(--text-secondary);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
 }
 
 .modal-body p {
@@ -1569,20 +1569,20 @@
 
 .emoji-set-title {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--fs-base);
   font-weight: 600;
   color: var(--text-primary);
 }
 
 .emoji-set-creator {
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
   font-style: italic;
   font-weight: normal;
 }
 
 .emoji-count {
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
   background-color: var(--bg-secondary);
   padding: 0.25rem 0.5rem;
@@ -1604,7 +1604,7 @@
 }
 
 .emoji-more {
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
   background-color: var(--bg-secondary);
   padding: 0.25rem 0.5rem;
@@ -1618,7 +1618,7 @@
 
 .current-emojis-section h3 {
   margin: 0 0 1rem 0;
-  font-size: 1.125rem;
+  font-size: var(--fs-lg);
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -1651,7 +1651,7 @@
   border-radius: 0.375rem;
   cursor: pointer;
   transition: all 0.2s;
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
   font-weight: bold;
 }
 
@@ -1695,7 +1695,7 @@
   color: var(--text-primary);
   border: 1px solid var(--border);
   border-radius: 0.375rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
@@ -1713,7 +1713,7 @@
 }
 
 .selection-count {
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   color: var(--text-secondary);
   font-weight: 500;
 }
@@ -1762,7 +1762,7 @@
 }
 
 .emoji-selection-name {
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
   text-align: center;
   word-break: break-word;
@@ -1788,7 +1788,7 @@
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
 }
 
 .add-selected-emojis-button:hover:not(:disabled) {

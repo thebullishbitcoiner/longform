@@ -31,7 +31,7 @@
 }
 
 .modalTitle {
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
   font-weight: 600;
   color: #fff;
   margin: 0;
@@ -41,7 +41,7 @@
   background: none;
   border: none;
   color: rgb(161 161 170);
-  font-size: 1.5rem;
+  font-size: var(--fs-2xl);
   cursor: pointer;
   padding: 0.25rem;
   line-height: 1;
@@ -62,7 +62,7 @@
 
 .label {
   display: block;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   font-weight: 500;
   color: rgb(161 161 170);
   margin-bottom: 0.5rem;
@@ -71,7 +71,7 @@
 .input {
   width: 100%;
   padding: 0.625rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   background-color: rgb(39 39 42);
   border: 1px solid rgb(63 63 70);
   border-radius: 0.375rem;
@@ -92,7 +92,7 @@
 
 .cancelButton {
   padding: 0.625rem 1.25rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   font-weight: 500;
   background-color: transparent;
   color: #fff;
@@ -108,7 +108,7 @@
 
 .submitButton {
   padding: 0.625rem 1.25rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   font-weight: 500;
   background-color: #ffffff;
   color: #000000;

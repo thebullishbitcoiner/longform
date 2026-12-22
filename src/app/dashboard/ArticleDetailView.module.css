@@ -3,7 +3,7 @@
 }
 
 .eyebrow {
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -12,7 +12,7 @@
 }
 
 .title {
-  font-size: 1.75rem;
+  font-size: var(--fs-3xl);
   line-height: 1.25;
   font-weight: 700;
   color: #ffffff;
@@ -20,7 +20,7 @@
 }
 
 .meta {
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   color: #a1a1aa;
   margin: 0;
 }
@@ -50,7 +50,7 @@
 }
 
 .tags li {
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: #d4d4d8;
   background: #27272a;
   border-radius: 999px;
@@ -58,7 +58,7 @@
 }
 
 .insight {
-  font-size: 0.9375rem;
+  font-size: var(--fs-base);
   color: #a1a1aa;
   margin: -0.25rem 0 1.25rem;
 }
@@ -76,14 +76,14 @@
 }
 
 .cardTitle {
-  font-size: 1.125rem;
+  font-size: var(--fs-lg);
   font-weight: 600;
   color: #ffffff;
   margin: 0 0 0.75rem;
 }
 
 .empty {
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   color: #8e8e96;
   text-align: center;
   padding: 1rem 0;
@@ -111,7 +111,7 @@
 .reactionGlyph {
   display: inline-flex;
   align-items: center;
-  font-size: 1.125rem;
+  font-size: var(--fs-lg);
   line-height: 1;
   max-width: 8rem;
   overflow: hidden;
@@ -126,14 +126,14 @@
 }
 
 .reactionCount {
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   font-weight: 600;
   color: #ffffff;
   font-variant-numeric: tabular-nums;
 }
 
 .more {
-  font-size: 0.8125rem;
+  font-size: var(--fs-sm);
   color: #8e8e96;
   margin: -0.75rem 0 1.5rem;
   text-align: center;
@@ -148,6 +148,6 @@
 
 @media (max-width: 768px) {
   .title {
-    font-size: 1.5rem;
+    font-size: var(--fs-2xl);
   }
 }

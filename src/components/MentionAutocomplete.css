@@ -45,7 +45,7 @@
   align-items: center;
   justify-content: center;
   font-weight: 600;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   flex-shrink: 0;
   overflow: hidden;
 }
@@ -65,7 +65,7 @@
 .mention-name {
   font-weight: 500;
   color: var(--text-primary);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -73,7 +73,7 @@
 
 .mention-nip05 {
   color: var(--text-secondary);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -82,7 +82,7 @@
 
 .mention-npub {
   color: var(--text-tertiary);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   font-family: monospace;
   white-space: nowrap;
   overflow: hidden;
@@ -111,7 +111,7 @@
 .mention-no-results {
   padding: 0.75rem;
   color: var(--text-secondary);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   text-align: center;
   font-style: italic;
   background-color: transparent;
@@ -138,22 +138,22 @@
 
 .mention-autocomplete-mobile .mention-suggestion {
   padding: 0.75rem;
-  font-size: 1rem;
+  font-size: var(--fs-base);
 }
 
 .mention-autocomplete-mobile .mention-avatar {
   width: 2.5rem;
   height: 2.5rem;
-  font-size: 1rem;
+  font-size: var(--fs-base);
 }
 
 .mention-autocomplete-mobile .mention-name {
-  font-size: 1rem;
+  font-size: var(--fs-base);
 }
 
 .mention-autocomplete-mobile .mention-nip05,
 .mention-autocomplete-mobile .mention-npub {
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
 }
 
 /* Add a subtle shadow for better visibility on mobile */

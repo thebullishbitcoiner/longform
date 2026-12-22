@@ -44,7 +44,7 @@
 .modalTitle {
   margin: 0;
   color: rgb(244 244 245);
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
   font-weight: 600;
 }
 
@@ -85,7 +85,7 @@
 }
 
 .copiedText {
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   font-weight: 500;
   color: rgb(139 92 246); /* Purple color for success state */
 }
@@ -134,7 +134,7 @@
   padding: 1.25rem;
   color: rgb(244 244 245);
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   line-height: 1.6;
   overflow-x: auto;
   white-space: pre;
@@ -159,7 +159,7 @@
   }
   
   .modalTitle {
-    font-size: 1.125rem;
+    font-size: var(--fs-lg);
   }
   
   .modalBody {
@@ -168,7 +168,7 @@
   }
   
   .jsonPre {
-    font-size: 0.75rem;
+    font-size: var(--fs-xs);
     padding: 1rem;
     max-height: 50vh;
   }

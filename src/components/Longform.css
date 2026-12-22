@@ -13,7 +13,7 @@
 }
 
 .section-title {
-  font-size: 1.2rem;
+  font-size: var(--fs-xl);
   font-weight: 600;
   color: #333;
   margin: 0;
@@ -25,7 +25,7 @@
   background-color: transparent;
   color: var(--text-secondary);
   padding: 0.5rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   font-weight: 500;
   letter-spacing: 0.025em;
   border: 1px solid var(--border);
@@ -85,7 +85,7 @@
 }
 
 .draft-title, .published-title {
-  font-size: 1.125rem;
+  font-size: var(--fs-lg);
   font-weight: 500;
   margin-bottom: 0.5rem;
   display: flex;
@@ -95,12 +95,12 @@
 }
 
 .draft-date, .published-date {
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   color: var(--text-secondary);
 }
 
 .published-date {
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   color: var(--text-secondary);
 }
 
@@ -111,12 +111,12 @@
 }
 
 .last-modified-date {
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   color: #8e8e96;
 }
 
 .published-date-info {
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   color: #8e8e96;
 }
 
@@ -180,7 +180,7 @@
 
 .terminal-title {
   color: #e5e5e5;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   font-weight: 500;
 }
 
@@ -195,7 +195,7 @@
   border: none;
   border-radius: 0.25rem;
   padding: 0.25rem 0.5rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   cursor: pointer;
   transition: background-color 0.2s;
 }
@@ -217,7 +217,7 @@
   align-items: center;
   gap: 0.5rem;
   color: #888;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
 }
 
 .terminal-line {
@@ -225,13 +225,13 @@
   align-items: center;
   gap: 0.5rem;
   margin-bottom: 0.25rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   line-height: 1.4;
 }
 
 .terminal-timestamp {
   color: #666;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   min-width: 80px;
 }
 
@@ -290,7 +290,7 @@
   }
   
   .terminal-title {
-    font-size: 1rem;
+    font-size: var(--fs-base);
   }
   
   .terminal-body {
@@ -300,12 +300,12 @@
   }
   
   .terminal-line {
-    font-size: 1rem;
+    font-size: var(--fs-base);
     margin-bottom: 0.5rem;
   }
   
   .terminal-timestamp {
-    font-size: 0.875rem;
+    font-size: var(--fs-md);
     min-width: 90px;
   }
 }
@@ -331,7 +331,7 @@
 
 .loading-container p {
   color: var(--text-secondary);
-  font-size: 1rem;
+  font-size: var(--fs-base);
 }
 
 @keyframes spin {
@@ -418,7 +418,7 @@
   border: none;
   text-align: left;
   color: var(--text);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -451,13 +451,13 @@
 @media (max-width: 768px) {
   .context-menu {
     min-width: 160px;
-    font-size: 1rem;
+    font-size: var(--fs-base);
     border-radius: 0.75rem;
   }
   
   .context-menu-item {
     padding: 1rem 1.25rem;
-    font-size: 1rem;
+    font-size: var(--fs-base);
     font-weight: 500;
   }
 }
@@ -502,7 +502,7 @@
 .modal-header h3 {
   margin: 0;
   color: var(--text);
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
   font-weight: 600;
 }
 
@@ -510,7 +510,7 @@
   background: none;
   border: none;
   color: var(--text-secondary);
-  font-size: 1.75rem;
+  font-size: var(--fs-3xl);
   cursor: pointer;
   padding: 0.5rem;
   border-radius: 0.375rem;
@@ -545,7 +545,7 @@
   padding: 1.25rem;
   color: var(--text);
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   line-height: 1.6;
   overflow-x: auto;
   white-space: pre;
@@ -570,7 +570,7 @@
   background-color: var(--background);
   color: var(--text);
   font-family: inherit;
-  font-size: 0.95rem;
+  font-size: var(--fs-base);
   outline: none;
   transition: border-color 0.2s;
   min-height: 2.8em;
@@ -590,7 +590,7 @@
   color: var(--button-text);
   border: none;
   border-radius: 0.375rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
@@ -620,7 +620,7 @@
   }
   
   .modal-header h3 {
-    font-size: 1.125rem;
+    font-size: var(--fs-lg);
   }
   
   .modal-body {
@@ -628,7 +628,7 @@
   }
   
   .json-display {
-    font-size: 0.8rem;
+    font-size: var(--fs-sm);
     padding: 1rem;
     max-height: 50vh;
   }
@@ -641,10 +641,10 @@
   .copy-url-button {
     width: 100%;
     padding: 0.875rem;
-    font-size: 1rem;
+    font-size: var(--fs-base);
   }
   .copy-url-input {
-    font-size: 1.05rem;
+    font-size: var(--fs-base);
     min-height: 3.2em;
     max-height: 6em;
   }
@@ -664,7 +664,7 @@
   color: var(--text-secondary);
   border: none;
   padding: 0.75rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   font-weight: 500;
   cursor: pointer;
   transition: background-color 0.2s;
@@ -683,7 +683,7 @@
 
 .debug-item {
   margin-bottom: 0.5rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   color: var(--text);
 }
 
@@ -702,7 +702,7 @@
   border: none;
   border-radius: 0.25rem;
   padding: 0.25rem 0.5rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   cursor: pointer;
   margin-left: 0.5rem;
   transition: background-color 0.2s;
@@ -718,7 +718,7 @@
   border: none;
   border-radius: 0.25rem;
   padding: 0.25rem 0.5rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   cursor: pointer;
   margin-left: 0.25rem;
   transition: background-color 0.2s;
@@ -734,7 +734,7 @@
   border: none;
   border-radius: 0.25rem;
   padding: 0.25rem 0.5rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   cursor: pointer;
   margin-right: 0.5rem;
   transition: background-color 0.2s;
@@ -752,7 +752,7 @@
   
   .debug-toggle {
     padding: 1rem;
-    font-size: 1rem;
+    font-size: var(--fs-base);
   }
   
   .debug-content {
@@ -760,7 +760,7 @@
   }
   
   .debug-item {
-    font-size: 1rem;
+    font-size: var(--fs-base);
     margin-bottom: 0.75rem;
   }
 }
@@ -778,7 +778,7 @@
 .error-message {
   color: #8e8e96;
   margin: 0 0 1rem 0;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
 }
 
 .retry-button {
@@ -787,7 +787,7 @@
   border: none;
   border-radius: 0.375rem;
   padding: 0.5rem 1rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   font-weight: 500;
   cursor: pointer;
   transition: background-color 0.2s;
@@ -809,12 +809,12 @@
   }
   
   .error-message {
-    font-size: 1rem;
+    font-size: var(--fs-base);
     margin-bottom: 1.25rem;
   }
   
   .retry-button {
     padding: 0.75rem 1.5rem;
-    font-size: 1rem;
+    font-size: var(--fs-base);
   }
 } 

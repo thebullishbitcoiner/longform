@@ -11,7 +11,7 @@
 }
 
 .title {
-  font-size: 1.125rem;
+  font-size: var(--fs-lg);
   font-weight: 600;
   color: #ffffff;
   margin: 0;
@@ -29,7 +29,7 @@
 }
 
 .facts dt {
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: #a1a1aa;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -37,7 +37,7 @@
 
 .facts dd {
   margin: 0.125rem 0 0;
-  font-size: 1.125rem;
+  font-size: var(--fs-lg);
   font-weight: 600;
   color: #ffffff;
   white-space: nowrap;
@@ -144,7 +144,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.125rem;
-  font-size: 0.8125rem;
+  font-size: var(--fs-sm);
   color: #a1a1aa;
 }
 
@@ -172,7 +172,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: #8e8e96;
 }
 

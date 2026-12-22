@@ -8,6 +8,35 @@
   --button-bg: #ffffff;
   --button-hover: #f4f4f5;
   --button-text: #000000;
+
+  /*
+   * Type scale. Every font size in the app's CSS uses one of these.
+   * --fs-read is long-form body text on phones (the iOS reading default).
+   */
+  --fs-xs: 0.75rem; /* 12px: captions, badges */
+  --fs-sm: 0.8125rem; /* 13px: secondary notes, meta */
+  --fs-md: 0.875rem; /* 14px: UI text, buttons */
+  --fs-base: 1rem; /* 16px: body UI */
+  --fs-read: 1.0625rem; /* 17px: reading text, bar titles */
+  --fs-lg: 1.125rem; /* 18px: card titles, desktop reading */
+  --fs-xl: 1.25rem; /* 20px: section titles, wordmark */
+  --fs-2xl: 1.5rem; /* 24px: page titles on phones */
+  --fs-3xl: 1.75rem; /* 28px: page titles */
+  --fs-4xl: 2rem; /* 32px: stat numbers, article titles */
+  --fs-5xl: 2.5rem; /* 40px: hero */
+  --fs-6xl: 3rem; /* 48px: hero on desktop */
+
+  /* Spacing scale (4px steps) for new and reworked styles. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  /* Purple text on dark surfaces: the brand purple passes on black; on cards and for hover, the lighter tint. */
+  --accent-text: #a78bfa;
 }
 
 html {
@@ -66,14 +95,14 @@ body {
 
 .loading-text {
   color: #ffffff;
-  font-size: 1rem;
+  font-size: var(--fs-base);
   text-align: center;
   margin: 0;
 }
 
 .loading-subtext {
   color: #a1a1aa;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   text-align: center;
   margin: 0;
 }
@@ -96,7 +125,7 @@ body {
 }
 
 .header p {
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
   line-height: 1.75;
   color: var(--text-secondary);
 }
@@ -136,7 +165,7 @@ body {
 }
 
 .welcome-title {
-  font-size: 2.1rem;
+  font-size: var(--fs-4xl);
   font-weight: 700;
   line-height: 1.2;
   margin-bottom: 1.5rem;
@@ -147,7 +176,7 @@ body {
 }
 
 .welcome-description {
-  font-size: 1.125rem;
+  font-size: var(--fs-lg);
   line-height: 1.6;
   color: var(--text-secondary);
   margin-bottom: 2rem;
@@ -158,11 +187,11 @@ body {
 
 @media (min-width: 640px) {
   .welcome-title {
-    font-size: 3rem;
+    font-size: var(--fs-6xl);
   }
   
   .welcome-description {
-    font-size: 1.25rem;
+    font-size: var(--fs-xl);
   }
 }
 
@@ -172,7 +201,7 @@ body {
   color: var(--button-text);
   border: none;
   padding: 0.875rem 2rem;
-  font-size: 1.125rem;
+  font-size: var(--fs-lg);
   font-weight: 600;
   border-radius: 0.5rem;
   cursor: pointer;
@@ -210,7 +239,7 @@ body {
 
 .login-hint {
   margin-top: 0.75rem;
-  font-size: 0.8125rem;
+  font-size: var(--fs-sm);
   color: var(--text-secondary);
 }
 
@@ -231,7 +260,7 @@ body {
 
 .beta-notice p {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   line-height: 1.5;
   color: #c4b5fd;
 }

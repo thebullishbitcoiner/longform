@@ -17,14 +17,14 @@
 }
 
 .support-title {
-  font-size: 2.5rem;
+  font-size: var(--fs-5xl);
   font-weight: 700;
   margin-bottom: 0.5rem;
   color: #ffffff;
 }
 
 .support-subtitle {
-  font-size: 1.125rem;
+  font-size: var(--fs-lg);
   color: var(--text-secondary);
   line-height: 1.6;
   max-width: 32rem;
@@ -88,7 +88,7 @@
   justify-content: center;
   gap: 0.75rem;
   color: var(--text-secondary);
-  font-size: 0.95rem;
+  font-size: var(--fs-base);
   min-height: 60px;
 }
 
@@ -139,8 +139,8 @@
 
 .legend-info {
   margin: 0;
-  font-size: 0.9375rem;
-  color: #8b5cf6;
+  font-size: var(--fs-base);
+  color: #c4b5fd;
   font-weight: 600;
   padding: 0.5rem 0.75rem;
   background: rgba(139, 92, 246, 0.1);
@@ -157,7 +157,7 @@
 
 .pro-status-header h3 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
   font-weight: 700;
   color: #8b5cf6;
   letter-spacing: -0.025em;
@@ -165,7 +165,7 @@
 
 .payment-info {
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: var(--fs-base);
   color: var(--text-secondary);
   font-weight: 500;
   padding: 0.5rem 0.75rem;
@@ -176,7 +176,7 @@
 
 .expiration-info {
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: var(--fs-base);
   color: var(--text-secondary);
   font-weight: 500;
   padding: 0.5rem 0.75rem;
@@ -206,7 +206,7 @@
 
 .buffer-info {
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: var(--fs-base);
   color: #f59e0b;
   font-weight: 600;
   padding: 0.5rem 0.75rem;
@@ -224,14 +224,14 @@
 
 .pro-status-inactive h3 {
   margin: 0 0 0.5rem 0;
-  font-size: 1.125rem;
+  font-size: var(--fs-lg);
   font-weight: 600;
   color: var(--text);
 }
 
 .pro-status-inactive p {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   color: var(--text-secondary);
 }
 
@@ -258,7 +258,7 @@
   border: none;
   border-radius: 0.375rem;
   color: var(--text-secondary);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s ease-in-out;
@@ -280,7 +280,7 @@
 }
 
 .pro-title {
-  font-size: 1.75rem;
+  font-size: var(--fs-3xl);
   font-weight: 600;
   margin-bottom: 1rem;
   color: #ffffff;
@@ -293,7 +293,7 @@
 }
 
 .legend-title {
-  font-size: 1.75rem;
+  font-size: var(--fs-3xl);
   font-weight: 700;
   margin-bottom: 1rem;
   color: #8b5cf6;
@@ -315,19 +315,19 @@
 }
 
 .price-amount {
-  font-size: 2.5rem;
+  font-size: var(--fs-5xl);
   font-weight: 700;
   color: #8b5cf6;
 }
 
 .price-currency {
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
   font-weight: 600;
   color: #a1a1aa;
 }
 
 .price-period {
-  font-size: 1rem;
+  font-size: var(--fs-base);
   color: var(--text-secondary);
 }
 
@@ -336,7 +336,7 @@
   padding: 0.125rem 0.5rem;
   background: linear-gradient(135deg, #8b5cf6 0%, #a855f7 100%);
   color: #ffffff;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   border-radius: 0.75rem;
   box-shadow: 0 1px 4px rgba(139, 92, 246, 0.3);
@@ -359,7 +359,7 @@
 }
 
 .benefits-title {
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
   font-weight: 600;
   margin-bottom: 1.5rem;
   color: #ffffff;
@@ -392,7 +392,7 @@
 
 .benefit-item span {
   color: var(--text);
-  font-size: 0.95rem;
+  font-size: var(--fs-base);
 }
 
 /* Subscription Form */
@@ -410,7 +410,7 @@
 
 .form-label {
   display: block;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   font-weight: 500;
   color: var(--text);
   margin-bottom: 0.5rem;
@@ -423,7 +423,7 @@
   border: 1px solid var(--border);
   border-radius: 0.5rem;
   color: var(--text);
-  font-size: 1rem;
+  font-size: var(--fs-base);
   transition: all 0.2s ease-in-out;
 }
 
@@ -449,7 +449,7 @@
   color: #ffffff;
   border: none;
   border-radius: 0.5rem;
-  font-size: 1.125rem;
+  font-size: var(--fs-lg);
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease-in-out;
@@ -521,7 +521,7 @@
 .legend-note p {
   margin: 0;
   color: #c4b5fd;
-  font-size: 0.95rem;
+  font-size: var(--fs-base);
   line-height: 1.5;
 }
 
@@ -556,7 +556,7 @@
 .pro-note p {
   margin: 0;
   color: #c4b5fd;
-  font-size: 0.95rem;
+  font-size: var(--fs-base);
   line-height: 1.5;
 }
 
@@ -566,7 +566,7 @@
 }
 
 .support-info h3 {
-  font-size: 1.5rem;
+  font-size: var(--fs-2xl);
   font-weight: 600;
   margin-bottom: 2rem;
   text-align: center;
@@ -592,7 +592,7 @@
 }
 
 .info-item h4 {
-  font-size: 1.125rem;
+  font-size: var(--fs-lg);
   font-weight: 600;
   margin-bottom: 0.75rem;
   color: #ffffff;
@@ -635,7 +635,7 @@
   color: #ffffff;
   border: none;
   border-radius: 0.375rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s ease-in-out;
@@ -647,7 +647,7 @@
 }
 
 .payment-info h3 {
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
   font-weight: 600;
   color: #ffffff;
   margin-bottom: 0.5rem;
@@ -679,7 +679,7 @@
 .payment-instructions p {
   margin: 0;
   color: #c4b5fd;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   line-height: 1.5;
 }
 
@@ -694,11 +694,11 @@
   }
   
   .support-title {
-    font-size: 2rem;
+    font-size: var(--fs-4xl);
   }
   
   .support-subtitle {
-    font-size: 1rem;
+    font-size: var(--fs-base);
   }
   
   .pro-card {
@@ -706,7 +706,7 @@
   }
   
   .price-amount {
-    font-size: 2rem;
+    font-size: var(--fs-4xl);
   }
   
 
@@ -718,7 +718,7 @@
   }
   
   .support-title {
-    font-size: 3rem;
+    font-size: var(--fs-6xl);
   }
   
   .pro-card {

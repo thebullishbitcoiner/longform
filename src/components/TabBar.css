@@ -12,8 +12,9 @@ html.has-tabbar {
   --tabbar-pill: 62px;
   --tabbar-gap: max(10px, calc(env(safe-area-inset-bottom, 0px) - 12px));
   --tabbar-height: calc(var(--tabbar-pill) + var(--tabbar-gap) + 8px);
-  /* The header is pinned in the installed app: sticky bars sit below it. */
-  --sticky-top: var(--app-header-h, 52px);
+  /* The header is pinned in the installed app: sticky bars sit below it,
+     tucked 1px under so iOS sticky rounding or lag never opens a seam. */
+  --sticky-top: calc(var(--app-header-h, 52px) - 1px);
 }
 
 /*
@@ -134,7 +135,7 @@ html.has-tabbar .app-scroll {
 }
 
 .tabbar-label {
-  font-size: 0.625rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0.01em;
 }

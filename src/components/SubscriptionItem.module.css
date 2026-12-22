@@ -16,7 +16,7 @@
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   font-weight: 500;
   color: white;
   pointer-events: none;
@@ -59,7 +59,7 @@
 }
 
 .displayName {
-  font-size: 1rem;
+  font-size: var(--fs-base);
   font-weight: 500;
   color: rgb(244 244 245);
   white-space: nowrap;
@@ -69,7 +69,7 @@
 
 .npub {
   font-family: monospace;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: rgb(161 161 170);
   word-break: break-all;
   overflow-wrap: break-word;

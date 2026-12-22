@@ -33,7 +33,7 @@
   background-color: var(--button-bg);
   color: var(--button-text);
   padding: 0.625rem 1.25rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   font-weight: 500;
   letter-spacing: 0.025em;
   border: none;
@@ -84,7 +84,7 @@
 .w-md-editor-text-pre > code,
 .w-md-editor-text-input {
   color: var(--md-editor-text-color) !important;
-  font-size: 1rem !important;
+  font-size: var(--fs-base) !important;
   line-height: 1.5 !important;
 }
 
@@ -97,7 +97,7 @@
 .w-md-editor-preview .wmde-markdown {
   background-color: var(--md-editor-bg-color) !important;
   color: var(--md-editor-text-color) !important;
-  font-size: 1rem !important;
+  font-size: var(--fs-base) !important;
   line-height: 1.5 !important;
 }
 
@@ -113,15 +113,15 @@
 }
 
 .w-md-editor-preview .wmde-markdown h1 {
-  font-size: 2rem !important;
+  font-size: var(--fs-4xl) !important;
 }
 
 .w-md-editor-preview .wmde-markdown h2 {
-  font-size: 1.5rem !important;
+  font-size: var(--fs-2xl) !important;
 }
 
 .w-md-editor-preview .wmde-markdown h3 {
-  font-size: 1.25rem !important;
+  font-size: var(--fs-xl) !important;
 }
 
 .w-md-editor-preview .wmde-markdown p {
@@ -142,7 +142,7 @@
   color: var(--md-editor-text-color) !important;
   padding: 0.2rem 0.4rem !important;
   border-radius: 0.25rem !important;
-  font-size: 0.875rem !important;
+  font-size: var(--fs-md) !important;
 }
 
 .w-md-editor-preview .wmde-markdown pre {

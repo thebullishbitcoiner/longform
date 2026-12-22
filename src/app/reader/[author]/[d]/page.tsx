@@ -44,6 +44,9 @@ import { useInteractionData } from './useInteractionData';
 import { useRepost } from './useRepost';
 import { useZap } from './useZap';
 import ZapModal from './ZapModal';
+import ReaderSettings from './ReaderSettings';
+import { literata } from './readerFont';
+import { READER_SIZES_PHONE, READER_SIZES_WIDE, useReaderPrefs } from '@/hooks/useReaderPrefs';
 import ConfirmModal from '@/components/ConfirmModal';
 import type { ReactionData, RepostData, ZapData } from './interactionTypes';
 import styles from './page.module.css';
@@ -64,6 +67,7 @@ export default function BlogPost() {
 
   // Core page state
   const [post, setPost] = useState<BlogPost | null>(null);
+  const [readerPrefs, setReaderPrefs] = useReaderPrefs();
   const [loading, setLoading] = useState(true);
   const [processedContent, setProcessedContent] = useState('');
   const [hasMarkedAsRead, setHasMarkedAsRead] = useState(false);
@@ -956,10 +960,18 @@ export default function BlogPost() {
   );
 
   return (
-    <div className={styles.container}>
+    <div
+      className={`${styles.container} ${literata.variable}`}
+      data-reader-font={readerPrefs.font}
+      data-reader-theme={readerPrefs.theme}
+      style={
+        {
+          '--reader-size-phone': READER_SIZES_PHONE[readerPrefs.size],
+          '--reader-size-wide': READER_SIZES_WIDE[readerPrefs.size],
+        } as React.CSSProperties
+      }
+    >
       <div className={styles.mainContent}>
-
-
         <article className={styles.post}>
           <ArticleHeader
             post={post}
@@ -969,6 +981,7 @@ export default function BlogPost() {
             totalZapCount={statsSection.zaps}
             onOpenAllZaps={handleZapsClick}
             engagement={engagement}
+            readerControls={<ReaderSettings prefs={readerPrefs} onChange={setReaderPrefs} />}
           />
 
           {post.summary && (

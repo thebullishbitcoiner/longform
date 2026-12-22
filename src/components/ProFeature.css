@@ -4,7 +4,7 @@
   justify-content: center;
   padding: 2rem;
   color: var(--text-secondary);
-  font-size: 0.95rem;
+  font-size: var(--fs-base);
 }
 
 .pro-feature-upgrade {
@@ -31,7 +31,7 @@
 }
 
 .pro-feature-upgrade-content h3 {
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
   font-weight: 600;
   margin-bottom: 0.5rem;
   color: #ffffff;

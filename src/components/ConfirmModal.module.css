@@ -37,7 +37,7 @@
 .modalTitle {
   margin: 0;
   color: rgb(244 244 245);
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
   font-weight: 600;
 }
 
@@ -54,7 +54,7 @@
   justify-content: center;
   width: 2.5rem;
   height: 2.5rem;
-  font-size: 1.5rem;
+  font-size: var(--fs-2xl);
   line-height: 1;
 }
 
@@ -75,7 +75,7 @@
 .message {
   color: rgb(244 244 245);
   margin-bottom: 1.5rem;
-  font-size: 1rem;
+  font-size: var(--fs-base);
   line-height: 1.5;
 }
 
@@ -87,7 +87,7 @@
 
 .cancelButton {
   padding: 0.625rem 1.25rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   font-weight: 500;
   background-color: transparent;
   color: rgb(244 244 245);
@@ -108,7 +108,7 @@
 
 .confirmButton {
   padding: 0.625rem 1.25rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   font-weight: 500;
   background-color: #ef4444;
   color: #ffffff;
@@ -138,7 +138,7 @@
   }
   
   .modalTitle {
-    font-size: 1.125rem;
+    font-size: var(--fs-lg);
   }
   
   .modalBody {

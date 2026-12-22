@@ -16,7 +16,7 @@
   border-radius: 10px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
   color: #e4e4e7;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
 }
 
 html.has-tabbar .update-banner {
@@ -34,7 +34,7 @@ html.has-tabbar .update-banner {
   color: #000000;
   border: none;
   border-radius: 6px;
-  font-size: 0.8125rem;
+  font-size: var(--fs-sm);
   font-weight: 600;
   cursor: pointer;
 }

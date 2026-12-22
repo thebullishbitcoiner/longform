@@ -23,13 +23,13 @@
 
   .summary {
     padding: 1.5rem 0;
-    font-size: 1rem !important;
+    font-size: var(--fs-base) !important;
   }
 
   /* 17px body text on phones, the iOS reading default. */
   .postContent {
     padding: 1.5rem 0;
-    font-size: 1.0625rem !important;
+    font-size: var(--reader-size-phone, var(--fs-read)) !important;
     line-height: 1.7;
   }
 
@@ -38,7 +38,7 @@
   }
 
   .title {
-    font-size: 1.5rem !important;
+    font-size: var(--fs-2xl) !important;
   }
 
   .statsSection {
@@ -47,7 +47,7 @@
   }
 
   .statItem {
-    font-size: 0.8rem;
+    font-size: var(--fs-sm);
     padding: 0.2rem 0;
   }
 
@@ -57,11 +57,11 @@
   }
 
   .reactionCount {
-    font-size: 0.75rem;
+    font-size: var(--fs-xs);
   }
 
   .reactionLabel {
-    font-size: 0.625rem;
+    font-size: var(--fs-xs);
   }
 
   .postImage {
@@ -116,17 +116,19 @@
     padding: 0.25rem;
   }
 
+  /* Author and date stack; the reading-settings button sits beside them. */
   .metadata {
-    flex-direction: column !important;
-    align-items: flex-start !important;
-    gap: 0.5rem !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 0.75rem !important;
   }
 
   .author {
     display: flex !important;
     flex-direction: column !important;
     align-items: flex-start !important;
-    width: 100% !important;
+    flex: 1;
+    min-width: 0;
   }
 
   .authorLine {
@@ -184,11 +186,11 @@
   }
 
   .commentSectionTitle {
-    font-size: 1.125rem;
+    font-size: var(--fs-lg);
   }
 
   .profileLoadingIndicator {
-    font-size: 0.75rem;
+    font-size: var(--fs-xs);
   }
 
   .profileLoadingSpinner {
@@ -221,15 +223,15 @@
   }
 
   .commentAuthorName {
-    font-size: 0.875rem;
+    font-size: var(--fs-md);
   }
 
   .commentDate {
-    font-size: 0.75rem;
+    font-size: var(--fs-xs);
   }
 
   .commentContent {
-    font-size: 0.875rem;
+    font-size: var(--fs-md);
   }
 
   .viewMoreComments {
@@ -260,7 +262,7 @@
 
   .backToTopButton {
     padding: 0.75rem 1rem;
-    font-size: 0.875rem;
+    font-size: var(--fs-md);
   }
 
   /* Modal mobile styles */
@@ -290,7 +292,7 @@
 
   .reactionContent {
     max-width: 150px;
-    font-size: 1rem;
+    font-size: var(--fs-base);
   }
 
   .reactionLabel {
@@ -331,7 +333,7 @@
 }
 
 .title {
-  font-size: 2rem;
+  font-size: var(--fs-4xl);
   font-weight: 700;
   color: var(--text);
   margin-bottom: 1rem;
@@ -341,9 +343,10 @@
 .metadata {
   display: flex;
   justify-content: flex-start;
-  align-items: flex-start;
+  align-items: center;
+  gap: 0.75rem;
   margin-bottom: 1rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   color: var(--text-secondary);
 }
 
@@ -354,7 +357,7 @@
 
 .clientInfo {
   color: var(--text-secondary);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   margin-left: 0.25rem;
 }
 
@@ -380,7 +383,7 @@
   align-items: center;
   gap: 0.5rem;
   margin-top: 0.25rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
 }
 
 .statsSection {
@@ -398,7 +401,7 @@
   color: var(--text-secondary);
   transition: color 0.2s ease;
   cursor: pointer;
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
   padding: 0.25rem 0;
 }
 
@@ -418,14 +421,14 @@
 
 .reactionCount {
   font-weight: 600;
-  font-size: 1rem;
+  font-size: var(--fs-base);
   color: var(--text);
   min-width: 1.5rem;
   text-align: center;
 }
 
 .reactionLabel {
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   color: var(--text-secondary);
 }
 
@@ -442,7 +445,7 @@
   color: var(--text-secondary);
   padding: 0.25rem 0.5rem;
   border-radius: 0.25rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   border: 1px solid var(--border);
 }
 
@@ -493,7 +496,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.625rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   color: #111827;
   flex-shrink: 0;
@@ -501,7 +504,7 @@
 
 .topZapAmount {
   font-weight: 700;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   color: #fbbf24;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -509,7 +512,7 @@
 }
 
 .topZapMessage {
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   line-height: 1.25;
   color: var(--text-secondary);
   min-width: 0;
@@ -641,7 +644,7 @@
   border-radius: 0.375rem;
   padding: 0.5rem;
   color: var(--text);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   cursor: pointer;
   transition: all 0.2s ease;
 }
@@ -663,7 +666,7 @@
   border-radius: 0.375rem;
   background-color: var(--background);
   color: var(--text);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   font-family: inherit;
 }
 
@@ -674,7 +677,7 @@
   border: none;
   padding: 0.625rem 1rem;
   border-radius: 0.375rem;
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
   font-weight: 500;
   cursor: pointer;
   transition: background-color 0.2s ease;
@@ -699,7 +702,7 @@
 }
 
 .emojiMenuTitle {
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   font-weight: 500;
   color: var(--text);
 }
@@ -740,7 +743,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
   width: 2.5rem;
   height: 2.5rem;
   aspect-ratio: 1;
@@ -783,7 +786,7 @@
   border-radius: 0.375rem;
   background-color: var(--background);
   color: var(--text);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   min-width: 0;
   height: 2.25rem;
 }
@@ -794,7 +797,7 @@
 }
 
 .emojiButton.textButton {
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   padding: 0.25rem 0.5rem;
   min-width: auto;
   width: auto;
@@ -804,7 +807,7 @@
 .emojiSymbolButton {
   color: var(--text-secondary) !important;
   font-weight: 600;
-  font-size: 1rem;
+  font-size: var(--fs-base);
   height: 2.25rem;
   padding: 0.375rem;
 }
@@ -821,7 +824,7 @@
   width: 100%;
   text-align: center;
   color: var(--text-secondary);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   padding: 0.5rem;
   flex-basis: 100%;
 }
@@ -843,13 +846,13 @@
   
   .emojiButton {
     padding: 0.375rem;
-    font-size: 1.125rem;
+    font-size: var(--fs-lg);
     width: 2.25rem;
     height: 2.25rem;
   }
   
   .emojiSymbolButton {
-    font-size: 0.875rem !important;
+    font-size: var(--fs-md) !important;
   }
   
   .customEmoji {
@@ -861,7 +864,7 @@
 .summary {
   padding: 2rem;
   color: var(--text-secondary);
-  font-size: 1.125rem;
+  font-size: var(--fs-lg);
   line-height: 1.6;
   border-bottom: 1px solid var(--border);
 }
@@ -870,7 +873,37 @@
   padding: 2rem;
   color: var(--text);
   line-height: 1.8;
-  font-size: 1.125rem;
+  font-size: var(--reader-size-wide, var(--fs-lg));
+}
+
+/* ---- Reading settings (see ReaderSettings) ---- */
+
+.container[data-reader-font='serif'] .postContent,
+.container[data-reader-font='serif'] .summary,
+.container[data-reader-font='serif'] .title {
+  font-family: var(--font-reader-serif), Georgia, 'Times New Roman', serif;
+}
+
+/* Sepia: warm paper. The article's colours come from these variables. */
+.container[data-reader-theme='sepia'] {
+  --background: #f4ecd8;
+  --background-secondary: #ece2ca;
+  --text: #3b2f22;
+  --text-secondary: #5f4e3b;
+  --border: #ddd0b3;
+  --hover: #e6dbc1;
+  background-color: var(--background);
+  color: var(--text);
+}
+
+.container[data-reader-theme='sepia'] .postContent a,
+.container[data-reader-theme='sepia'] .postContent .nostrLink,
+.container[data-reader-theme='sepia'] .postContent .regularLink {
+  color: #5b21b6;
+}
+
+.container[data-reader-theme='sepia'] .postContent a:hover {
+  color: #4c1d95;
 }
 
 /* Engagement bar repeated after the article body */
@@ -894,19 +927,19 @@
 }
 
 .postContent h1 {
-  font-size: 2rem;
+  font-size: var(--fs-4xl);
 }
 
 .postContent h2 {
-  font-size: 1.5rem;
+  font-size: var(--fs-2xl);
 }
 
 .postContent h3 {
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
 }
 
 .postContent h4 {
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
 }
 
 .postContent p {
@@ -968,7 +1001,7 @@
 }
 
 .postContent a:hover {
-  color: #7c3aed;
+  color: #a78bfa;
 }
 
 .postContent .nostrLink {
@@ -976,7 +1009,7 @@
 }
 
 .postContent .nostrLink:hover {
-  color: #7c3aed;
+  color: #a78bfa;
 }
 
 .postContent .regularLink {
@@ -986,7 +1019,7 @@
 }
 
 .postContent .regularLink:hover {
-  color: #7c3aed;
+  color: #a78bfa;
 }
 
 .postContent img {
@@ -1032,7 +1065,7 @@
 /* Loading indicators for background operations */
 .loadingIndicator {
   color: #8e8e96;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   font-style: italic;
 }
 
@@ -1041,7 +1074,7 @@
   color: var(--text-secondary);
   padding: 0.5rem 1rem;
   border-radius: 0.25rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   margin-bottom: 1rem;
   border: 1px solid var(--border);
   display: flex;
@@ -1109,14 +1142,14 @@
 .videoLink {
   color: #8b5cf6;
   text-decoration: none;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   display: block;
   word-break: break-all;
   overflow-wrap: break-word;
 }
 
 .videoLink:hover {
-  color: #7c3aed;
+  color: #a78bfa;
   text-decoration: underline;
 }
 
@@ -1180,7 +1213,7 @@
 }
 
 .modalTitle {
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
   font-weight: 600;
   color: var(--text);
   margin: 0;
@@ -1280,7 +1313,7 @@
 }
 
 .zapAmount {
-  font-size: 0.95rem;
+  font-size: var(--fs-base);
   font-weight: 600;
   color: #fbbf24;
   text-align: right;
@@ -1290,7 +1323,7 @@
 }
 
 .zapModalMessage {
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
   line-height: 1.35;
   color: var(--text-secondary);
   text-align: left;
@@ -1349,7 +1382,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.7rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   color: #111827;
   flex-shrink: 0;
@@ -1363,7 +1396,7 @@
 }
 
 .reactionIcon {
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -1381,7 +1414,7 @@
 .reactionAuthorName {
   font-weight: 500;
   color: var(--text);
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
 }
 
 .reactionRight {
@@ -1437,7 +1470,7 @@
   background: none;
   border: none;
   color: var(--text);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   cursor: pointer;
   border-radius: 0.375rem;
   transition: all 0.2s ease;
@@ -1479,7 +1512,7 @@
   }
 
   .reactionIcon {
-    font-size: 1rem;
+    font-size: var(--fs-base);
     min-width: 1.25rem;
   }
 
@@ -1510,7 +1543,7 @@
   background: none;
   border: none;
   color: var(--text);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   cursor: pointer;
   border-radius: 0.375rem;
   transition: all 0.2s ease;
@@ -1534,7 +1567,7 @@
 .contextMenuMessage {
   padding: 0.5rem 0.75rem;
   color: var(--text-secondary);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   text-align: center;
 }
 
@@ -1602,7 +1635,7 @@
   border: none;
   padding: 0.5rem 1rem;
   border-radius: 0.5rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -1619,7 +1652,7 @@
 }
 
 .commentSectionTitle {
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
   font-weight: 600;
   color: var(--text);
   margin: 0;
@@ -1630,7 +1663,7 @@
   align-items: center;
   gap: 0.5rem;
   color: var(--text-secondary);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
 }
 
 .profileLoadingSpinner {
@@ -1679,11 +1712,11 @@
 
 .noComments p {
   margin: 0.25rem 0;
-  font-size: 1rem;
+  font-size: var(--fs-base);
 }
 
 .noCommentsSubtext {
-  font-size: 0.875rem !important;
+  font-size: var(--fs-md) !important;
   color: var(--text-secondary) !important;
 }
 
@@ -1723,7 +1756,7 @@
   color: var(--text-secondary);
   padding: 0.25rem 0.5rem;
   border-radius: 0.25rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   cursor: pointer;
   transition: all 0.2s ease;
 }
@@ -1808,11 +1841,11 @@
 .commentAuthorName {
   font-weight: 600;
   color: var(--text);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
 }
 
 .commentDate {
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
 }
 
@@ -1830,7 +1863,7 @@
 }
 
 .commentText a:hover {
-  color: #7c3aed;
+  color: #a78bfa;
 }
 
 .commentText .nostrLink {
@@ -1838,7 +1871,7 @@
 }
 
 .commentText .nostrLink:hover {
-  color: #7c3aed;
+  color: #a78bfa;
 }
 
 /* Comment Form Styles */
@@ -1857,7 +1890,7 @@
 
 .commentFormHeader h4 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--fs-base);
   font-weight: 600;
   color: var(--text);
 }
@@ -1890,7 +1923,7 @@
   border-radius: 0.5rem;
   background-color: var(--background);
   color: var(--text);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   line-height: 1.5;
   resize: vertical;
   font-family: inherit;
@@ -1914,7 +1947,7 @@
 }
 
 .commentCharCount {
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
 }
 
@@ -1929,7 +1962,7 @@
   color: var(--text-secondary);
   padding: 0.5rem 1rem;
   border-radius: 0.375rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   cursor: pointer;
   transition: all 0.2s ease;
 }
@@ -1951,7 +1984,7 @@
   border: none;
   padding: 0.5rem 1rem;
   border-radius: 0.375rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -1984,7 +2017,7 @@
 
 .replyFormHeader h5 {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   font-weight: 600;
   color: var(--text);
 }
@@ -2017,7 +2050,7 @@
   border-radius: 0.375rem;
   background-color: var(--background-secondary);
   color: var(--text);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   line-height: 1.4;
   resize: vertical;
   font-family: inherit;
@@ -2041,7 +2074,7 @@
 }
 
 .replyCharCount {
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
 }
 
@@ -2056,7 +2089,7 @@
   color: var(--text-secondary);
   padding: 0.375rem 0.75rem;
   border-radius: 0.25rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   cursor: pointer;
   transition: all 0.2s ease;
 }
@@ -2078,7 +2111,7 @@
   border: none;
   padding: 0.375rem 0.75rem;
   border-radius: 0.25rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -2105,7 +2138,7 @@
   color: var(--text-secondary);
   padding: 0.75rem 1.5rem;
   border-radius: 0.5rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   cursor: pointer;
   transition: all 0.2s ease;
 }
@@ -2132,15 +2165,15 @@
 }
 
 .commentList .commentAuthorName {
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
 }
 
 .commentList .commentDate {
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
 }
 
 .commentList .commentContent {
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   line-height: 1.5;
 }
 
@@ -2161,11 +2194,11 @@
   }
 
   .commentSectionTitle {
-    font-size: 1.125rem;
+    font-size: var(--fs-lg);
   }
 
   .profileLoadingIndicator {
-    font-size: 0.75rem;
+    font-size: var(--fs-xs);
   }
 
   .profileLoadingSpinner {
@@ -2198,15 +2231,15 @@
   }
 
   .commentAuthorName {
-    font-size: 0.875rem;
+    font-size: var(--fs-md);
   }
 
   .commentDate {
-    font-size: 0.75rem;
+    font-size: var(--fs-xs);
   }
 
   .commentContent {
-    font-size: 0.875rem;
+    font-size: var(--fs-md);
   }
 
   .viewMoreComments {
@@ -2254,7 +2287,7 @@
 
   .replyButton {
     padding: 0.25rem 0.5rem;
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
   }
 
   .replyForm {
@@ -2278,7 +2311,7 @@
 
   .backToTopButton {
     padding: 0.75rem 1rem;
-    font-size: 0.875rem;
+    font-size: var(--fs-md);
   }
 }
 
@@ -2351,7 +2384,7 @@
 }
 
 .collapsedIndicator {
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   color: var(--text-secondary);
   font-style: italic;
   cursor: pointer;
@@ -2370,7 +2403,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   color: white;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
@@ -2402,7 +2435,7 @@
 .commentAuthorName {
   font-weight: 600;
   color: var(--text);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
 }
 
 .commentHeaderRight {
@@ -2414,7 +2447,7 @@
 }
 
 .commentDate {
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
   white-space: nowrap;
 }
@@ -2429,7 +2462,7 @@
 .commentText {
   color: var(--text);
   line-height: 1.6;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   word-wrap: break-word;
   overflow-wrap: break-word;
   margin-top: 0.75rem;
@@ -2469,7 +2502,7 @@
   }
   
   .commentDate {
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
   }
   
   .commentAuthor {
@@ -2477,7 +2510,7 @@
   }
   
   .commentAuthorName {
-    font-size: 0.8rem;
+    font-size: var(--fs-sm);
   }
 }
 
@@ -2497,7 +2530,7 @@
   border: 1px solid var(--border);
   padding: 0.75rem 1.5rem;
   border-radius: 0.5rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   cursor: pointer;
   transition: all 0.2s ease;
   text-decoration: none;
@@ -2600,7 +2633,7 @@
   background: none;
   border: none;
   color: var(--text);
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
   cursor: pointer;
   transition: all 0.2s ease;
   text-align: left;
@@ -2662,7 +2695,7 @@
 .highlightModeLabel {
   display: flex;
   align-items: center;
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -2727,7 +2760,7 @@
 
 .highlightModalHeader h3 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
   font-weight: 600;
   color: var(--text);
 }
@@ -2770,7 +2803,7 @@
   border: none;
   border-radius: 8px;
   padding: 16px 24px;
-  font-size: 1rem;
+  font-size: var(--fs-base);
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -2792,7 +2825,7 @@
   text-align: center;
   color: var(--text-secondary);
   padding: 20px;
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
 }
 
 /* Mobile-specific adjustments */
@@ -2818,7 +2851,7 @@
   .highlightModeStatus {
     bottom: 16px;
     padding: 10px 16px;
-    font-size: 0.85rem;
+    font-size: var(--fs-md);
     background-color: rgba(139, 92, 246, 0.3);
     border: 1px solid rgba(139, 92, 246, 0.5);
   }
@@ -2844,7 +2877,7 @@
   
   .highlightModalButton {
     padding: 14px 20px;
-    font-size: 0.95rem;
+    font-size: var(--fs-base);
   }
 }
 
@@ -2859,7 +2892,7 @@
   border: none;
   border-radius: 8px;
   padding: 8px 16px;
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   font-weight: 600;
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(139, 92, 246, 0.4);

@@ -82,7 +82,7 @@ html.has-tabbar .header::before {
 }
 
 .header-title {
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
   font-weight: 700;
   letter-spacing: -0.01em;
   color: white;
@@ -95,7 +95,7 @@ html.has-tabbar .header::before {
 
 /* Name of the current page, next to the back button (iOS-style bar title). */
 .header-page-title {
-  font-size: 1.0625rem;
+  font-size: var(--fs-read);
   font-weight: 600;
   color: white;
   padding: 0.5rem;
@@ -106,7 +106,7 @@ html.has-tabbar .header::before {
 
 @media (max-width: 640px) {
   .header-title {
-    font-size: 1.125rem;
+    font-size: var(--fs-lg);
   }
 }
 
@@ -222,7 +222,7 @@ html.has-tabbar .header::before {
 .menu-link {
   color: white;
   text-decoration: none;
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
   font-weight: 500;
   transition: color 0.2s;
   text-align: right;
@@ -243,8 +243,13 @@ html.has-tabbar .header::before {
 
 
 
+/* The tab bar already has these in the installed app. */
+html.has-tabbar .menu-link-tab {
+  display: none;
+}
+
 .menu-version {
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: #8e8e96;
   margin-top: 0.5rem;
   text-align: right;
@@ -254,10 +259,10 @@ html.has-tabbar .header::before {
 /* Desktop styles */
 @media (min-width: 768px) {
   .menu-link {
-    font-size: 1.5rem;
+    font-size: var(--fs-2xl);
   }
   
   .menu-version {
-    font-size: 0.875rem;
+    font-size: var(--fs-md);
   }
 } 
