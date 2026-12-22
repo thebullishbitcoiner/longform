@@ -2,11 +2,19 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { nip19 } from 'nostr-tools';
-import { ChatBubbleLeftIcon, BoltIcon, ArrowPathIcon, DocumentTextIcon, HandThumbUpIcon } from '@heroicons/react/24/outline';
+import {
+  ArrowPathIcon,
+  BoltIcon,
+  ChatBubbleLeftIcon,
+  BanknotesIcon,
+  DocumentTextIcon,
+  HandThumbUpIcon,
+} from '@heroicons/react/24/outline';
 import { AuthGuard } from '@/components/AuthGuard';
 import { addTo, emptyEngagement, type Engagement } from '@/nostr/dashboardStats';
 import {
   buildHashtagPerformance,
+  buildPreviousPeriod,
   buildPublishing,
   buildView,
   RANGES,
@@ -17,10 +25,17 @@ import ArticlesTable from './ArticlesTable';
 import Supporters from './Supporters';
 import PublishingHeatmap from './PublishingHeatmap';
 import HashtagPerformance from './HashtagPerformance';
+import Delta from './Delta';
 import { useDashboardData } from './useDashboardData';
 import styles from './page.module.css';
 
 const RANGE_KEY = 'longform_dashboardRange';
+const PREVIOUS_LABEL: Record<RangeKey, string> = {
+  '30d': 'previous 30 days',
+  '90d': 'previous 90 days',
+  '1y': 'previous 12 months',
+  all: '',
+};
 
 /** Categorical slots 1-4, validated for colour-vision deficiency on the #18181b card surface. */
 const ENGAGEMENT_SERIES: ChartSeries[] = [
@@ -76,6 +91,35 @@ const DashboardPage: React.FC = () => {
   }, [data]);
   const engagementLoaded = !!data?.events;
   const rangeInfo = RANGES.find((r) => r.key === range)!;
+  const previous = useMemo(
+    () => (data ? buildPreviousPeriod(range, data.articles, data.events ?? [], new Date()) : null),
+    [data, range]
+  );
+  const previousLabel = PREVIOUS_LABEL[range];
+  const fmt = (n: number) => Math.round(n).toLocaleString();
+  const tiles = view
+    ? [
+        {
+          label: range === 'all' ? 'Articles' : 'Published',
+          value: view.articlesPublished,
+          previous: previous?.published ?? null,
+          needsEngagement: false,
+          Icon: DocumentTextIcon,
+        },
+        { label: 'Reactions', value: view.totals.reactions, previous: previous?.totals.reactions ?? null, needsEngagement: true, Icon: HandThumbUpIcon },
+        { label: 'Comments', value: view.totals.comments, previous: previous?.totals.comments ?? null, needsEngagement: true, Icon: ChatBubbleLeftIcon },
+        { label: 'Reposts', value: view.totals.reposts, previous: previous?.totals.reposts ?? null, needsEngagement: true, Icon: ArrowPathIcon },
+        { label: 'Zaps', value: view.totals.zaps, previous: previous?.totals.zaps ?? null, needsEngagement: true, Icon: BoltIcon },
+        {
+          label: 'Sats',
+          value: view.totals.sats,
+          previous: previous?.totals.sats ?? null,
+          needsEngagement: true,
+          Icon: BanknotesIcon,
+          format: fmt,
+        },
+      ]
+    : [];
 
   const pending = <span className={styles['stat-pending']} aria-label="Loading" />;
 
@@ -124,54 +168,22 @@ const DashboardPage: React.FC = () => {
             </div>
 
             <div className={styles['stats-grid']}>
-              <div className={styles['stat-card']}>
-                <div className={styles['stat-icon']}>
-                  <DocumentTextIcon className={styles.icon} />
+              {tiles.map(({ label, value, previous: before, needsEngagement, Icon, format }) => (
+                <div key={label} className={styles['stat-card']}>
+                  <div className={styles['stat-icon']}>
+                    <Icon className={styles.icon} />
+                  </div>
+                  <div className={styles['stat-content']}>
+                    <h3 className={styles['stat-number']}>
+                      {needsEngagement && !engagementLoaded ? pending : (format ?? fmt)(value)}
+                    </h3>
+                    <p className={styles['stat-label']}>{label}</p>
+                    {before !== null && (!needsEngagement || engagementLoaded) && (
+                      <Delta current={value} previous={before} period={previousLabel} format={format} />
+                    )}
+                  </div>
                 </div>
-                <div className={styles['stat-content']}>
-                  <h3 className={styles['stat-number']}>{view.articlesPublished}</h3>
-                  <p className={styles['stat-label']}>{range === 'all' ? 'Articles' : 'Published'}</p>
-                </div>
-              </div>
-              <div className={styles['stat-card']}>
-                <div className={styles['stat-icon']}>
-                  <BoltIcon className={styles.icon} />
-                </div>
-                <div className={styles['stat-content']}>
-                  <h3 className={styles['stat-number']}>{engagementLoaded ? view.totals.zaps : pending}</h3>
-                  <p className={styles['stat-label']}>Zaps</p>
-                  {engagementLoaded && (
-                    <p className={styles['stat-subtext']}>⚡ {Math.round(view.totals.sats).toLocaleString()} sats</p>
-                  )}
-                </div>
-              </div>
-              <div className={styles['stat-card']}>
-                <div className={styles['stat-icon']}>
-                  <HandThumbUpIcon className={styles.icon} />
-                </div>
-                <div className={styles['stat-content']}>
-                  <h3 className={styles['stat-number']}>{engagementLoaded ? view.totals.reactions : pending}</h3>
-                  <p className={styles['stat-label']}>Reactions</p>
-                </div>
-              </div>
-              <div className={styles['stat-card']}>
-                <div className={styles['stat-icon']}>
-                  <ChatBubbleLeftIcon className={styles.icon} />
-                </div>
-                <div className={styles['stat-content']}>
-                  <h3 className={styles['stat-number']}>{engagementLoaded ? view.totals.comments : pending}</h3>
-                  <p className={styles['stat-label']}>Comments</p>
-                </div>
-              </div>
-              <div className={styles['stat-card']}>
-                <div className={styles['stat-icon']}>
-                  <ArrowPathIcon className={styles.icon} />
-                </div>
-                <div className={styles['stat-content']}>
-                  <h3 className={styles['stat-number']}>{engagementLoaded ? view.totals.reposts : pending}</h3>
-                  <p className={styles['stat-label']}>Reposts</p>
-                </div>
-              </div>
+              ))}
             </div>
 
             <ColumnChart

@@ -388,3 +388,32 @@ export function buildArticleDetail(article: ArticleSummary, allEvents: Engagemen
       .sort((a, b) => b.tally.sats - a.tally.sats || totalEngagement(b.tally) - totalEngagement(a.tally)),
   };
 }
+
+// ---- Change since the previous period --------------------------------------
+
+/** First second of the period before the range, of the same length. Null for all time. */
+export function previousRangeStart(range: RangeKey, now: Date): number | null {
+  if (range === 'all') return null;
+  const start = new Date(rangeStart(range, now) * 1000);
+  if (range === '1y') return secs(new Date(start.getFullYear() - 1, start.getMonth(), 1));
+  start.setDate(start.getDate() - (range === '30d' ? 30 : 90));
+  return secs(start);
+}
+
+export type PeriodComparison = { totals: Engagement; published: number };
+
+/** Totals for the period just before the range, to compare against. Null for all time. */
+export function buildPreviousPeriod(
+  range: RangeKey,
+  articles: ArticleSummary[],
+  events: EngagementEvent[],
+  now: Date
+): PeriodComparison | null {
+  const from = previousRangeStart(range, now);
+  if (from === null) return null;
+  const to = rangeStart(range, now);
+  const totals = emptyEngagement();
+  for (const event of events) if (event.at >= from && event.at < to) addTo(totals, event);
+  const published = articles.filter((a) => a.created_at >= from && a.created_at < to).length;
+  return { totals, published };
+}
