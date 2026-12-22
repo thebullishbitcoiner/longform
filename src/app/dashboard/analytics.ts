@@ -110,7 +110,6 @@ export type DashboardView = {
   articlesPublished: number;
   perArticle: Map<string, Engagement>;
   supporters: { pubkey: string; tally: Engagement }[];
-  hashtags: { tag: string; count: number }[];
 };
 
 export const TOP_SUPPORTERS = 10;
@@ -158,13 +157,6 @@ export function buildView(
     .slice(0, TOP_SUPPORTERS);
 
   const published = articles.filter((a) => a.created_at >= from);
-  const tagCounts = new Map<string, number>();
-  for (const article of published) {
-    for (const tag of new Set(article.hashtags.map((t) => t.toLowerCase().trim()).filter(Boolean))) {
-      tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
-    }
-  }
-  const hashtags = [...tagCounts.entries()].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count);
 
   return {
     buckets,
@@ -174,7 +166,6 @@ export function buildView(
     articlesPublished: published.length,
     perArticle,
     supporters,
-    hashtags,
   };
 }
 
@@ -185,4 +176,132 @@ export function supporterPubkeys(articles: ArticleSummary[], events: EngagementE
     for (const s of buildView(key, articles, events, now).supporters) out.add(s.pubkey);
   }
   return [...out];
+}
+
+// ---- Publishing heatmap -----------------------------------------------------
+
+export type HeatmapDay = {
+  /** Local midnight, unix seconds. */
+  at: number;
+  articles: ArticleSummary[];
+  /** False for days outside the range (padding in the first week). */
+  inRange: boolean;
+};
+
+export type PublishingView = {
+  /** Columns of 7 days, Monday first; the last column stops at today. */
+  weeks: HeatmapDay[][];
+  published: number;
+  longestStreak: number;
+  currentStreak: number;
+  /** Average days between consecutive articles, or null with fewer than two. */
+  averageGapDays: number | null;
+};
+
+const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+
+/** Days and weekly streaks of publishing within the range. */
+export function buildPublishing(range: RangeKey, articles: ArticleSummary[], now: Date): PublishingView {
+  const from = rangeStart(range, now);
+  const published = articles.filter((a) => a.created_at >= from && a.created_at > 0).sort((a, b) => a.created_at - b.created_at);
+  const firstSecs = range === 'all' ? (published[0]?.created_at ?? secs(now)) : from;
+
+  const byDay = new Map<string, ArticleSummary[]>();
+  for (const article of published) {
+    const key = dayKey(new Date(article.created_at * 1000));
+    byDay.set(key, [...(byDay.get(key) ?? []), article]);
+  }
+
+  const rangeFirstDay = startOfDay(new Date(firstSecs * 1000));
+  const today = startOfDay(now);
+  const cursor = startOfWeek(rangeFirstDay);
+  const weeks: HeatmapDay[][] = [];
+  while (cursor <= today) {
+    const week: HeatmapDay[] = [];
+    for (let i = 0; i < 7 && cursor <= today; i++) {
+      week.push({ at: secs(cursor), articles: byDay.get(dayKey(cursor)) ?? [], inRange: cursor >= rangeFirstDay });
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    weeks.push(week);
+  }
+
+  // Streaks count consecutive weeks with at least one article.
+  const active = weeks.map((week) => week.some((d) => d.articles.length > 0));
+  let longestStreak = 0;
+  let run = 0;
+  for (const on of active) {
+    run = on ? run + 1 : 0;
+    longestStreak = Math.max(longestStreak, run);
+  }
+  // The current week still counts as unbroken until it ends.
+  let i = active.length - 1;
+  if (i >= 0 && !active[i]) i--;
+  let currentStreak = 0;
+  while (i >= 0 && active[i]) {
+    currentStreak++;
+    i--;
+  }
+
+  const gaps = published.slice(1).map((a, k) => (a.created_at - published[k].created_at) / 86400);
+  const averageGapDays = gaps.length > 0 ? gaps.reduce((s, g) => s + g, 0) / gaps.length : null;
+
+  return { weeks, published: published.length, longestStreak, currentStreak, averageGapDays };
+}
+
+// ---- Hashtag performance ----------------------------------------------------
+
+export type HashtagPerformance = {
+  tag: string;
+  articles: number;
+  /** Lifetime interactions per article. */
+  avgInteractions: number;
+  /** Lifetime sats per article. */
+  avgSats: number;
+};
+
+/** Minimum articles per tag, when enough tags reach it, so one article can't top the chart. */
+const MIN_ARTICLES_PER_TAG = 2;
+const MIN_TAGS_SHOWN = 3;
+
+/**
+ * Hashtags on articles published in the range, with those articles' lifetime
+ * engagement averaged per article.
+ */
+export function buildHashtagPerformance(
+  range: RangeKey,
+  articles: ArticleSummary[],
+  events: EngagementEvent[],
+  now: Date
+): { tags: HashtagPerformance[]; minArticles: number } {
+  const from = rangeStart(range, now);
+  const lifetime = new Map<string, Engagement>();
+  for (const event of events) {
+    let tally = lifetime.get(event.article);
+    if (!tally) lifetime.set(event.article, (tally = emptyEngagement()));
+    addTo(tally, event);
+  }
+
+  const byTag = new Map<string, { articles: number; interactions: number; sats: number }>();
+  for (const article of articles) {
+    if (article.created_at < from) continue;
+    const tally = lifetime.get(article.id) ?? emptyEngagement();
+    for (const tag of new Set(article.hashtags.map((t) => t.toLowerCase().trim()).filter(Boolean))) {
+      const entry = byTag.get(tag) ?? { articles: 0, interactions: 0, sats: 0 };
+      entry.articles++;
+      entry.interactions += totalEngagement(tally);
+      entry.sats += tally.sats;
+      byTag.set(tag, entry);
+    }
+  }
+
+  const all = [...byTag.entries()].map(([tag, e]) => ({
+    tag,
+    articles: e.articles,
+    avgInteractions: e.interactions / e.articles,
+    avgSats: e.sats / e.articles,
+  }));
+  const repeated = all.filter((t) => t.articles >= MIN_ARTICLES_PER_TAG);
+  return repeated.length >= MIN_TAGS_SHOWN
+    ? { tags: repeated, minArticles: MIN_ARTICLES_PER_TAG }
+    : { tags: all, minArticles: 1 };
 }

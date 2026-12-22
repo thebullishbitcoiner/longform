@@ -8,6 +8,7 @@ import { PlatformStatusProvider } from "@/contexts/PlatformStatusContext";
 import { GlobalErrorHandler } from "@/components/GlobalErrorHandler";
 import PullToRefresh from "@/components/PullToRefresh";
 import TabBar from "@/components/TabBar";
+import UpdateBanner from "@/components/UpdateBanner";
 import { AppRefreshProvider, RefreshBoundary } from "@/contexts/AppRefreshContext";
 import "./globals.css";
 
@@ -61,6 +62,7 @@ export default function RootLayout({
               <Header />
               <RefreshBoundary>{children}</RefreshBoundary>
               <TabBar />
+              <UpdateBanner />
               <Toaster
               containerClassName="app-toaster"
               position="bottom-left"

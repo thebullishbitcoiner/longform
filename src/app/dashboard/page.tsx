@@ -9,7 +9,10 @@ import { AuthGuard } from '@/components/AuthGuard';
 import { nostrDebug } from '@/nostr/debug';
 import { CONTACT_LIST_RELAYS } from '@/config/relays';
 import {
+  addTo,
   type DashboardData,
+  emptyEngagement,
+  type Engagement,
   loadArticles,
   loadCachedDashboard,
   loadEngagement,
@@ -17,14 +20,21 @@ import {
   saveCachedDashboard,
   type SupporterProfile,
 } from '@/nostr/dashboardStats';
-import { buildView, RANGES, type RangeKey, supporterPubkeys } from './analytics';
+import {
+  buildHashtagPerformance,
+  buildPublishing,
+  buildView,
+  RANGES,
+  type RangeKey,
+  supporterPubkeys,
+} from './analytics';
 import ColumnChart, { type ChartSeries } from './ColumnChart';
 import ArticlesTable from './ArticlesTable';
 import Supporters from './Supporters';
+import PublishingHeatmap from './PublishingHeatmap';
+import HashtagPerformance from './HashtagPerformance';
 import styles from './page.module.css';
 
-const MIN_TAG_FONT = 12;
-const MAX_TAG_FONT = 30;
 const RANGE_KEY = 'longform_dashboardRange';
 
 /** Categorical slots 1-4, validated for colour-vision deficiency on the #18181b card surface. */
@@ -118,12 +128,27 @@ const DashboardPage: React.FC = () => {
     () => (data ? buildView(range, data.articles, data.events ?? [], new Date()) : null),
     [data, range]
   );
+  const publishing = useMemo(() => (data ? buildPublishing(range, data.articles, new Date()) : null), [data, range]);
+  const hashtagPerformance = useMemo(
+    () => (data ? buildHashtagPerformance(range, data.articles, data.events ?? [], new Date()) : null),
+    [data, range]
+  );
+  /** Lifetime engagement per article, for the heatmap's day details. */
+  const lifetime = useMemo(() => {
+    if (!data?.events) return null;
+    const map = new Map<string, Engagement>();
+    for (const event of data.events) {
+      let tally = map.get(event.article);
+      if (!tally) map.set(event.article, (tally = emptyEngagement()));
+      addTo(tally, event);
+    }
+    return map;
+  }, [data]);
   const engagementLoaded = !!data?.events;
   const rangeInfo = RANGES.find((r) => r.key === range)!;
 
   const authorPath = encodeURIComponent(currentUser?.nip05 || currentUser?.npub || pubkey || '');
   const pending = <span className={styles['stat-pending']} aria-label="Loading" />;
-  const maxTag = Math.max(1, ...(view?.hashtags.map((h) => h.count) ?? []));
 
   return (
     <AuthGuard>
@@ -247,6 +272,8 @@ const DashboardPage: React.FC = () => {
               loading={!engagementLoaded}
             />
 
+            {publishing && <PublishingHeatmap view={publishing} lifetime={lifetime} authorPath={authorPath} />}
+
             <Supporters
               supporters={view.supporters}
               profiles={profiles}
@@ -262,30 +289,13 @@ const DashboardPage: React.FC = () => {
               rangeDescription={rangeInfo.description}
             />
 
-            <div className={styles['hashtags-section']}>
-              <h2 className={styles['section-title']}>Hashtags</h2>
-              {view.hashtags.length > 0 ? (
-                <div className={styles['hashtags-cloud']}>
-                  {view.hashtags.map((hashtag) => (
-                    <span
-                      key={hashtag.tag}
-                      className={styles['hashtag-tag']}
-                      style={{
-                        fontSize: `${MIN_TAG_FONT + (hashtag.count / maxTag) * (MAX_TAG_FONT - MIN_TAG_FONT)}px`,
-                        opacity: 0.6 + (hashtag.count / maxTag) * 0.4,
-                      }}
-                      title={`${hashtag.tag} (used ${hashtag.count} time${hashtag.count !== 1 ? 's' : ''})`}
-                    >
-                      {hashtag.tag} ({hashtag.count})
-                    </span>
-                  ))}
-                </div>
-              ) : (
-                <div className={styles['no-hashtags']}>
-                  <p>No hashtags on articles published in this period.</p>
-                </div>
-              )}
-            </div>
+            {hashtagPerformance && (
+              <HashtagPerformance
+                tags={hashtagPerformance.tags}
+                minArticles={hashtagPerformance.minArticles}
+                loading={!engagementLoaded}
+              />
+            )}
           </div>
         </main>
       )}

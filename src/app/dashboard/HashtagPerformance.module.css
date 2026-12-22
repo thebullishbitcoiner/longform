@@ -1,0 +1,144 @@
+.card {
+  background: #18181b;
+  border: 1px solid #27272a;
+  border-radius: 12px;
+  padding: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.375rem;
+}
+
+.title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: #ffffff;
+  margin: 0;
+}
+
+.metrics {
+  display: flex;
+  border: 1px solid #27272a;
+  border-radius: 0.375rem;
+  overflow: hidden;
+}
+
+.metric {
+  padding: 0.375rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  background: transparent;
+  color: #a1a1aa;
+  border: none;
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.metric + .metric {
+  border-left: 1px solid #27272a;
+}
+
+.metricActive {
+  background: #27272a;
+  color: #ffffff;
+}
+
+.note {
+  font-size: 0.8125rem;
+  color: #71717a;
+  margin: 0 0 1rem;
+}
+
+.empty {
+  font-size: 0.875rem;
+  color: #71717a;
+  text-align: center;
+  padding: 1.5rem 0;
+  margin: 0;
+}
+
+.bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(6rem, 10rem) 1fr;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tag {
+  color: #e4e4e7;
+  font-size: 0.875rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sub {
+  color: #71717a;
+  font-size: 0.75rem;
+}
+
+.track {
+  display: block;
+  min-width: 0;
+  /* Room for the value past the longest bar. */
+  padding-right: 3.5rem;
+}
+
+.area {
+  position: relative;
+  display: block;
+  height: 14px;
+}
+
+/* Square at the baseline, 4px rounded data end. */
+.bar {
+  display: block;
+  height: 14px;
+  background: #8b5cf6;
+  border-radius: 0 4px 4px 0;
+}
+
+.value {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  margin-left: 0.5rem;
+  color: #ffffff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.more {
+  font-size: 0.75rem;
+  color: #71717a;
+  margin: 0.75rem 0 0;
+}
+
+@media (hover: hover) {
+  .metric:not(.metricActive):hover {
+    color: #ffffff;
+  }
+}

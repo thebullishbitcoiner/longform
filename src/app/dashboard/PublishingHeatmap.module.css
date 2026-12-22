@@ -1,0 +1,190 @@
+.card {
+  background: #18181b;
+  border: 1px solid #27272a;
+  border-radius: 12px;
+  padding: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.head {
+  margin-bottom: 0.75rem;
+}
+
+.title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: #ffffff;
+  margin: 0;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+}
+
+.facts div {
+  min-width: 0;
+}
+
+.facts dt {
+  font-size: 0.75rem;
+  color: #a1a1aa;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.facts dd {
+  margin: 0.125rem 0 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.scroll {
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+}
+
+.grid {
+  display: flex;
+  gap: 3px;
+  width: max-content;
+  margin-left: auto;
+}
+
+.week,
+.weekdays {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.month,
+.monthSpacer {
+  height: 14px;
+  font-size: 10px;
+  line-height: 14px;
+  color: #71717a;
+  white-space: nowrap;
+  width: 12px;
+  overflow: visible;
+}
+
+/* Weekday labels stay visible while the weeks scroll. */
+.weekdays {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: #18181b;
+  padding-right: 3px;
+}
+
+.weekday {
+  height: 12px;
+  font-size: 9px;
+  line-height: 12px;
+  color: #71717a;
+  width: 22px;
+}
+
+.cell {
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.cell:disabled {
+  cursor: default;
+}
+
+.cell:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 1px;
+}
+
+/* One hue, lighter = more, stepped for the dark surface. */
+.level0 {
+  background: #27272a;
+}
+
+.level1 {
+  background: #7c3aed;
+}
+
+.level2 {
+  background: #c4b5fd;
+}
+
+.outOfRange {
+  visibility: hidden;
+}
+
+.selected {
+  box-shadow: 0 0 0 2px #18181b, 0 0 0 3px #ffffff;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem 1rem;
+  margin-top: 0.75rem;
+}
+
+.detail {
+  flex: 1;
+  min-width: 12rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  font-size: 0.8125rem;
+  color: #a1a1aa;
+}
+
+.detail strong {
+  color: #ffffff;
+  font-weight: 500;
+}
+
+.hint {
+  color: #71717a;
+}
+
+.detailArticle a {
+  color: #e4e4e7;
+  text-decoration: underline;
+  text-decoration-color: #52525b;
+  text-underline-offset: 2px;
+}
+
+.detailStats {
+  color: #a1a1aa;
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  color: #71717a;
+}
+
+.legendCell {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+@media (max-width: 480px) {
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

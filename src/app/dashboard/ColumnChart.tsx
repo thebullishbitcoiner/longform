@@ -28,7 +28,7 @@ const MIN_LABEL_SPACING = 44;
 
 const defaultFormat = (n: number) => n.toLocaleString();
 
-/** Round the axis maximum up to a whole 1, 2 or 5 × a power of ten step, in about `ticks` steps. */
+/** Round the axis maximum up to a whole 1, 2 or 5 Ã— a power of ten step, in about `ticks` steps. */
 function niceScale(max: number, ticks = 4): { top: number; step: number } {
   if (max <= 0) return { top: ticks, step: 1 };
   const raw = max / ticks;
