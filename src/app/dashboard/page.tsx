@@ -1,35 +1,67 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
+import { nip19 } from 'nostr-tools';
 import { ChatBubbleLeftIcon, BoltIcon, ArrowPathIcon, DocumentTextIcon, HandThumbUpIcon } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
 import { useNostr } from '@/contexts/NostrContext';
 import { AuthGuard } from '@/components/AuthGuard';
 import { nostrDebug } from '@/nostr/debug';
+import { CONTACT_LIST_RELAYS } from '@/config/relays';
 import {
   type DashboardData,
-  type Engagement,
   loadArticles,
   loadCachedDashboard,
   loadEngagement,
+  loadProfiles,
   saveCachedDashboard,
-  totalEngagement,
+  type SupporterProfile,
 } from '@/nostr/dashboardStats';
+import { buildView, RANGES, type RangeKey, supporterPubkeys } from './analytics';
+import ColumnChart, { type ChartSeries } from './ColumnChart';
+import ArticlesTable from './ArticlesTable';
+import Supporters from './Supporters';
 import styles from './page.module.css';
 
-const TOP_ARTICLES = 5;
 const MIN_TAG_FONT = 12;
 const MAX_TAG_FONT = 30;
+const RANGE_KEY = 'longform_dashboardRange';
 
-const ZERO: Engagement = { zaps: 0, zapAmount: 0, reactions: 0, comments: 0, reposts: 0 };
+/** Categorical slots 1-4, validated for colour-vision deficiency on the #18181b card surface. */
+const ENGAGEMENT_SERIES: ChartSeries[] = [
+  { name: 'Reactions', color: '#338ced' },
+  { name: 'Comments', color: '#e76624' },
+  { name: 'Reposts', color: '#00a888' },
+  { name: 'Zaps', color: '#d28e05' },
+];
+const SATS_SERIES: ChartSeries[] = [{ name: 'Sats', color: '#8b5cf6' }];
+
+const formatSats = (n: number) => `${Math.round(n).toLocaleString()} sats`;
+
+function readRange(): RangeKey {
+  if (typeof window === 'undefined') return '1y';
+  const saved = localStorage.getItem(RANGE_KEY);
+  return RANGES.some((r) => r.key === saved) ? (saved as RangeKey) : '1y';
+}
 
 const DashboardPage: React.FC = () => {
   const { ndk, isAuthenticated, currentUser } = useNostr();
   const pubkey = currentUser?.pubkey;
   const [data, setData] = useState<DashboardData | null>(null);
+  const [profiles, setProfiles] = useState<Record<string, SupporterProfile>>({});
   /** True while anything is still being fetched (cached data may be on screen). */
   const [refreshing, setRefreshing] = useState(true);
+  const [range, setRange] = useState<RangeKey>('1y');
+
+  useEffect(() => setRange(readRange()), []);
+  const chooseRange = (key: RangeKey) => {
+    setRange(key);
+    try {
+      localStorage.setItem(RANGE_KEY, key);
+    } catch {
+      /* not remembered */
+    }
+  };
 
   useEffect(() => {
     if (!ndk || !isAuthenticated || !pubkey) {
@@ -39,6 +71,7 @@ const DashboardPage: React.FC = () => {
     let cancelled = false;
     const cached = loadCachedDashboard(pubkey);
     setData(cached);
+    setProfiles(cached?.profiles ?? {});
     setRefreshing(true);
 
     let shown = !!cached;
@@ -47,15 +80,25 @@ const DashboardPage: React.FC = () => {
         const { articles, relays, writeRelays } = await loadArticles(ndk, pubkey);
         if (cancelled) return;
         // Show articles and hashtags right away; keep cached engagement until fresh numbers arrive.
-        setData((prev) => ({ articles, engagement: prev?.engagement ?? null }));
+        setData((prev) => ({ articles, events: prev?.events ?? null }));
         shown = true;
 
-        const engagement = await loadEngagement(ndk, pubkey, articles, relays, writeRelays);
+        const events = await loadEngagement(ndk, pubkey, articles, relays, writeRelays);
         if (cancelled) return;
-        const fresh = { articles, engagement };
+        const fresh = { articles, events };
         setData(fresh);
-        saveCachedDashboard(pubkey, fresh);
-        nostrDebug('Dashboard: loaded', articles.length, 'articles from', relays.length, 'relays');
+        nostrDebug('Dashboard: loaded', articles.length, 'articles,', events.length, 'engagement events');
+
+        // Names and pictures for the people in the supporters lists.
+        const wanted = supporterPubkeys(articles, events, new Date());
+        const fetched = await loadProfiles(ndk, wanted, [...new Set([...relays, ...CONTACT_LIST_RELAYS])]).catch(
+          () => ({}) as Record<string, SupporterProfile>
+        );
+        if (cancelled) return;
+        const merged = { ...(cached?.profiles ?? {}), ...fetched };
+        const kept = Object.fromEntries(wanted.filter((pk) => merged[pk]).map((pk) => [pk, merged[pk]]));
+        setProfiles(kept);
+        saveCachedDashboard(pubkey, fresh, kept);
       } catch (error: unknown) {
         console.error('Dashboard: Error loading dashboard:', error);
         if (cancelled) return;
@@ -71,59 +114,27 @@ const DashboardPage: React.FC = () => {
     };
   }, [ndk, isAuthenticated, pubkey]);
 
-  const view = useMemo(() => {
-    if (!data) return null;
-    const engagementLoaded = data.engagement !== null;
-    const rows = data.articles.map((article) => ({
-      ...article,
-      ...(data.engagement?.[article.id] ?? ZERO),
-    }));
-    const totals = rows.reduce(
-      (sum, row) => ({
-        zaps: sum.zaps + row.zaps,
-        zapAmount: sum.zapAmount + row.zapAmount,
-        reactions: sum.reactions + row.reactions,
-        comments: sum.comments + row.comments,
-        reposts: sum.reposts + row.reposts,
-      }),
-      { ...ZERO }
-    );
-    const best = [...rows]
-      .sort((a, b) => totalEngagement(b) - totalEngagement(a) || b.created_at - a.created_at)
-      .slice(0, TOP_ARTICLES);
-
-    const counts = new Map<string, number>();
-    for (const article of data.articles) {
-      for (const tag of new Set(article.hashtags.map((t) => t.toLowerCase().trim()).filter(Boolean))) {
-        counts.set(tag, (counts.get(tag) ?? 0) + 1);
-      }
-    }
-    const maxCount = Math.max(1, ...counts.values());
-    const hashtags = [...counts.entries()]
-      .map(([tag, count]) => ({
-        tag,
-        count,
-        fontSize: MIN_TAG_FONT + (count / maxCount) * (MAX_TAG_FONT - MIN_TAG_FONT),
-        opacity: 0.6 + (count / maxCount) * 0.4,
-      }))
-      .sort((a, b) => b.count - a.count);
-
-    return { engagementLoaded, totals, best, hashtags, articleCount: data.articles.length };
-  }, [data]);
+  const view = useMemo(
+    () => (data ? buildView(range, data.articles, data.events ?? [], new Date()) : null),
+    [data, range]
+  );
+  const engagementLoaded = !!data?.events;
+  const rangeInfo = RANGES.find((r) => r.key === range)!;
 
   const authorPath = encodeURIComponent(currentUser?.nip05 || currentUser?.npub || pubkey || '');
   const pending = <span className={styles['stat-pending']} aria-label="Loading" />;
+  const maxTag = Math.max(1, ...(view?.hashtags.map((h) => h.count) ?? []));
 
   return (
     <AuthGuard>
-      {!view && refreshing ? (
+      {!data && refreshing ? (
         <main>
           <div className="loading-content">
             <div className="loading-spinner"></div>
             <p className="loading-text">Loading your dashboard...</p>
           </div>
         </main>
-      ) : !view ? (
+      ) : !data || !view ? (
         <main>
           <div className={styles['dashboard-error']}>
             <p>Failed to load dashboard data.</p>
@@ -140,14 +151,32 @@ const DashboardPage: React.FC = () => {
               </p>
             </div>
 
+            {/* One range control scopes everything below it. */}
+            <div className={styles['range-row']}>
+              <div className={styles['range-control']} role="group" aria-label="Time range">
+                {RANGES.map((r) => (
+                  <button
+                    key={r.key}
+                    type="button"
+                    className={`${styles['range-button']} ${range === r.key ? styles['range-button-active'] : ''}`}
+                    aria-pressed={range === r.key}
+                    onClick={() => chooseRange(r.key)}
+                  >
+                    {r.label}
+                  </button>
+                ))}
+              </div>
+              <span className={styles['range-description']}>Showing {rangeInfo.description}</span>
+            </div>
+
             <div className={styles['stats-grid']}>
               <div className={styles['stat-card']}>
                 <div className={styles['stat-icon']}>
                   <DocumentTextIcon className={styles.icon} />
                 </div>
                 <div className={styles['stat-content']}>
-                  <h3 className={styles['stat-number']}>{view.articleCount}</h3>
-                  <p className={styles['stat-label']}>Total Articles</p>
+                  <h3 className={styles['stat-number']}>{view.articlesPublished}</h3>
+                  <p className={styles['stat-label']}>{range === 'all' ? 'Articles' : 'Published'}</p>
                 </div>
               </div>
               <div className={styles['stat-card']}>
@@ -155,10 +184,10 @@ const DashboardPage: React.FC = () => {
                   <BoltIcon className={styles.icon} />
                 </div>
                 <div className={styles['stat-content']}>
-                  <h3 className={styles['stat-number']}>{view.engagementLoaded ? view.totals.zaps : pending}</h3>
-                  <p className={styles['stat-label']}>Total Zaps</p>
-                  {view.engagementLoaded && (
-                    <p className={styles['stat-subtext']}>⚡ {Math.round(view.totals.zapAmount).toLocaleString()} sats</p>
+                  <h3 className={styles['stat-number']}>{engagementLoaded ? view.totals.zaps : pending}</h3>
+                  <p className={styles['stat-label']}>Zaps</p>
+                  {engagementLoaded && (
+                    <p className={styles['stat-subtext']}>⚡ {Math.round(view.totals.sats).toLocaleString()} sats</p>
                   )}
                 </div>
               </div>
@@ -167,8 +196,8 @@ const DashboardPage: React.FC = () => {
                   <HandThumbUpIcon className={styles.icon} />
                 </div>
                 <div className={styles['stat-content']}>
-                  <h3 className={styles['stat-number']}>{view.engagementLoaded ? view.totals.reactions : pending}</h3>
-                  <p className={styles['stat-label']}>Total Reactions</p>
+                  <h3 className={styles['stat-number']}>{engagementLoaded ? view.totals.reactions : pending}</h3>
+                  <p className={styles['stat-label']}>Reactions</p>
                 </div>
               </div>
               <div className={styles['stat-card']}>
@@ -176,8 +205,8 @@ const DashboardPage: React.FC = () => {
                   <ChatBubbleLeftIcon className={styles.icon} />
                 </div>
                 <div className={styles['stat-content']}>
-                  <h3 className={styles['stat-number']}>{view.engagementLoaded ? view.totals.comments : pending}</h3>
-                  <p className={styles['stat-label']}>Total Comments</p>
+                  <h3 className={styles['stat-number']}>{engagementLoaded ? view.totals.comments : pending}</h3>
+                  <p className={styles['stat-label']}>Comments</p>
                 </div>
               </div>
               <div className={styles['stat-card']}>
@@ -185,55 +214,53 @@ const DashboardPage: React.FC = () => {
                   <ArrowPathIcon className={styles.icon} />
                 </div>
                 <div className={styles['stat-content']}>
-                  <h3 className={styles['stat-number']}>{view.engagementLoaded ? view.totals.reposts : pending}</h3>
-                  <p className={styles['stat-label']}>Total Reposts</p>
+                  <h3 className={styles['stat-number']}>{engagementLoaded ? view.totals.reposts : pending}</h3>
+                  <p className={styles['stat-label']}>Reposts</p>
                 </div>
               </div>
             </div>
 
-            <div className={styles['best-performing-section']}>
-              <h2 className={styles['section-title']}>Best Performing Articles</h2>
-              {view.best.length > 0 ? (
-                <div className={styles['articles-list']}>
-                  {view.best.map((article) => (
-                    <Link
-                      key={article.id}
-                      href={`/reader/${authorPath}/${article.dTag || article.id}`}
-                      className={styles['article-card']}
-                    >
-                      <div className={styles['article-header']}>
-                        <h3 className={styles['article-title']}>{article.title}</h3>
-                        <div className={styles['article-date']}>
-                          {new Date(article.created_at * 1000).toLocaleDateString()}
-                        </div>
-                      </div>
-                      <div className={styles['article-stats']}>
-                        <div className={styles['stat-item']}>
-                          <BoltIcon className={styles['stat-icon-small']} />
-                          <span>{view.engagementLoaded ? article.zaps : '–'}</span>
-                        </div>
-                        <div className={styles['stat-item']}>
-                          <HandThumbUpIcon className={styles['stat-icon-small']} />
-                          <span>{view.engagementLoaded ? article.reactions : '–'}</span>
-                        </div>
-                        <div className={styles['stat-item']}>
-                          <ChatBubbleLeftIcon className={styles['stat-icon-small']} />
-                          <span>{view.engagementLoaded ? article.comments : '–'}</span>
-                        </div>
-                        <div className={styles['stat-item']}>
-                          <ArrowPathIcon className={styles['stat-icon-small']} />
-                          <span>{view.engagementLoaded ? article.reposts : '–'}</span>
-                        </div>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              ) : (
-                <div className={styles['no-articles']}>
-                  <p>No articles found. Start writing to see your stats!</p>
-                </div>
-              )}
-            </div>
+            <ColumnChart
+              title="Engagement"
+              summary={
+                engagementLoaded
+                  ? `${(view.totals.reactions + view.totals.comments + view.totals.reposts + view.totals.zaps).toLocaleString()} interactions`
+                  : undefined
+              }
+              series={ENGAGEMENT_SERIES}
+              buckets={view.buckets}
+              values={view.engagementSeries}
+              loading={!engagementLoaded}
+            />
+
+            <ColumnChart
+              title="Sats earned"
+              summary={
+                engagementLoaded
+                  ? `${Math.round(view.totals.sats).toLocaleString()} sats from ${view.totals.zaps.toLocaleString()} zap${view.totals.zaps === 1 ? '' : 's'}`
+                  : undefined
+              }
+              series={SATS_SERIES}
+              buckets={view.buckets}
+              values={view.satsSeries}
+              format={formatSats}
+              loading={!engagementLoaded}
+            />
+
+            <Supporters
+              supporters={view.supporters}
+              profiles={profiles}
+              loading={!engagementLoaded}
+              npubOf={(pk) => nip19.npubEncode(pk)}
+            />
+
+            <ArticlesTable
+              articles={data.articles}
+              perArticle={view.perArticle}
+              loading={!engagementLoaded}
+              authorPath={authorPath}
+              rangeDescription={rangeInfo.description}
+            />
 
             <div className={styles['hashtags-section']}>
               <h2 className={styles['section-title']}>Hashtags</h2>
@@ -243,7 +270,10 @@ const DashboardPage: React.FC = () => {
                     <span
                       key={hashtag.tag}
                       className={styles['hashtag-tag']}
-                      style={{ fontSize: `${hashtag.fontSize}px`, opacity: hashtag.opacity }}
+                      style={{
+                        fontSize: `${MIN_TAG_FONT + (hashtag.count / maxTag) * (MAX_TAG_FONT - MIN_TAG_FONT)}px`,
+                        opacity: 0.6 + (hashtag.count / maxTag) * 0.4,
+                      }}
                       title={`${hashtag.tag} (used ${hashtag.count} time${hashtag.count !== 1 ? 's' : ''})`}
                     >
                       {hashtag.tag} ({hashtag.count})
@@ -252,7 +282,7 @@ const DashboardPage: React.FC = () => {
                 </div>
               ) : (
                 <div className={styles['no-hashtags']}>
-                  <p>No hashtags found. Add hashtags to your articles to see them here!</p>
+                  <p>No hashtags on articles published in this period.</p>
                 </div>
               )}
             </div>

@@ -1,0 +1,201 @@
+.card {
+  background: #18181b;
+  border: 1px solid #27272a;
+  border-radius: 12px;
+  padding: 1.25rem 1.25rem 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: #ffffff;
+  margin: 0;
+}
+
+.summary {
+  font-size: 0.875rem;
+  color: #a1a1aa;
+  margin: 0;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.75rem;
+}
+
+.legendItem {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  color: #a1a1aa;
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.plot {
+  position: relative;
+  min-height: 200px;
+}
+
+.plotLoading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: repeating-linear-gradient(to top, transparent 0 49px, #27272a 49px 50px);
+}
+
+.loadingNote {
+  font-size: 0.875rem;
+  color: #71717a;
+  margin: 0;
+}
+
+.plot svg {
+  display: block;
+  overflow: visible;
+}
+
+.grid {
+  stroke: #27272a;
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.tick {
+  fill: #71717a;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hit {
+  fill: transparent;
+  cursor: pointer;
+  outline: none;
+}
+
+.hit:focus-visible {
+  stroke: #a1a1aa;
+  stroke-width: 1;
+}
+
+.tooltip {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  min-width: 140px;
+  background: #09090b;
+  border: 1px solid #3f3f46;
+  border-radius: 8px;
+  padding: 0.5rem 0.625rem;
+  pointer-events: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  z-index: 2;
+}
+
+.tooltipLabel {
+  font-size: 0.75rem;
+  color: #a1a1aa;
+  margin-bottom: 0.25rem;
+  white-space: nowrap;
+}
+
+.tooltipRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.lineKey {
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+  flex-shrink: 0;
+}
+
+.tooltipValue {
+  color: #ffffff;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tooltipName {
+  color: #a1a1aa;
+}
+
+.empty {
+  font-size: 0.8125rem;
+  color: #71717a;
+  margin: 0.5rem 0 0;
+  text-align: center;
+}
+
+.tableView {
+  margin-top: 0.75rem;
+  font-size: 0.8125rem;
+  color: #a1a1aa;
+}
+
+.tableView summary {
+  cursor: pointer;
+  width: fit-content;
+}
+
+.tableScroll {
+  max-height: 260px;
+  overflow: auto;
+  margin-top: 0.5rem;
+}
+
+.tableView table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.tableView th,
+.tableView td {
+  padding: 0.375rem 0.5rem;
+  border-bottom: 1px solid #27272a;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tableView th:first-child {
+  text-align: left;
+  font-weight: 400;
+}
+
+.tableView thead th {
+  color: #71717a;
+  font-weight: 500;
+  position: sticky;
+  top: 0;
+  background: #18181b;
+}
+
+.tableView tbody td {
+  color: #e4e4e7;
+}

@@ -411,3 +411,52 @@ a.article-card {
     background: linear-gradient(135deg, #a855f7, #c084fc);
   }
 }
+
+.range-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1.25rem;
+}
+
+/* Segmented control, matching the filters on Reads */
+.range-control {
+  display: flex;
+  border: 1px solid #27272a;
+  border-radius: 0.375rem;
+  overflow: hidden;
+}
+
+.range-button {
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  background: transparent;
+  color: #a1a1aa;
+  border: none;
+  border-radius: 0;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.range-button + .range-button {
+  border-left: 1px solid #27272a;
+}
+
+.range-button-active {
+  background: #27272a;
+  color: #ffffff;
+}
+
+.range-description {
+  font-size: 0.8125rem;
+  color: #71717a;
+}
+
+@media (hover: hover) {
+  .range-button:not(.range-button-active):hover {
+    background: #18181b;
+    color: #ffffff;
+  }
+}
