@@ -14,6 +14,10 @@ export type ProfileView = {
     banner?: string;
     about?: string;
     nip05?: string;
+    website?: string;
+    /** Lightning address, for zaps. */
+    lud16?: string;
+    lud06?: string;
   };
   isPro: boolean;
   isLegend: boolean;

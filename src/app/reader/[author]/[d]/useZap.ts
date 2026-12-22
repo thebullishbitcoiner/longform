@@ -17,8 +17,11 @@ import type { BlogPost } from '@/contexts/BlogContext';
 const MAX_RECEIPT_RELAYS = 8;
 const LNURL_TIMEOUT_MS = 10000;
 
+/** What is zapped: an article (id and d tag), or a person (pubkey alone). */
+type ZapTarget = Pick<BlogPost, 'pubkey'> & { id?: string; dTag?: string };
+
 interface UseZapParams {
-  post: BlogPost | null;
+  post: ZapTarget | null;
   isAuthenticated: boolean;
   /** NDK with the user's signer, used to sign the zap request. */
   writeNdk: NDK | null;
@@ -53,7 +56,7 @@ export function useZap({ post, isAuthenticated, writeNdk, readNdk, dParam, onZap
 
   const handleZapIconClick = useCallback(() => {
     if (!isAuthenticated) {
-      toast.error('Please log in to zap this article.');
+      toast.error('Please log in to zap.');
       return;
     }
     setShowZapModal(true);
@@ -99,14 +102,15 @@ export function useZap({ post, isAuthenticated, writeNdk, readNdk, dParam, onZap
           .map((r) => r.url)
           .slice(0, MAX_RECEIPT_RELAYS);
 
+        // No event: a zap to the person (their profile), not to an article.
         const template = makeZapRequest({
           profile: post.pubkey,
-          event: post.id,
+          event: post.id ?? null,
           amount: amountMsats,
           comment,
           relays,
         });
-        const dTag = post.dTag || dParam;
+        const dTag = post.id ? post.dTag || dParam : undefined;
         if (dTag) {
           template.tags.push(['a', longformArticleCoordinate(post.pubkey, dTag)]);
           template.tags.push(['k', String(KIND_LONGFORM_ARTICLE)]);
@@ -149,7 +153,7 @@ export function useZap({ post, isAuthenticated, writeNdk, readNdk, dParam, onZap
         if (paid) {
           toast.success(`Zapped ${amountSats.toLocaleString()} sats ⚡`);
           // The receipt can take a moment to reach relays.
-          setTimeout(() => void onZapped(post.id), 2500);
+          setTimeout(() => void onZapped(post.id ?? ''), 2500);
         }
       };
 

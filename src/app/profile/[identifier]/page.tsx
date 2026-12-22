@@ -1,20 +1,26 @@
 'use client';
 
 import { useParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNostr } from '@/contexts/NostrContext';
 import { usePlatformStatus } from '@/contexts/PlatformStatusContext';
 import { loadProfileBackground } from '@/nostr/profileData';
 import { resolveNip05, hexToNpub } from '@/utils/nostr';
-import { fetchAuthorEvents, relaysForAuthor } from '@/nostr/authorEvents';
-import { rebroadcast, userWriteRelays } from '@/nostr/rebroadcast';
+import { fetchAuthorEvents, relaysForAuthor, relaysForAuthorDetailed } from '@/nostr/authorEvents';
+import { addTo, emptyEngagement, loadEngagement, totalEngagement, type Engagement } from '@/nostr/dashboardStats';
+import { follows, loadFollowList, setFollowing as publishFollowing } from '@/nostr/follow';
+import { useZap } from '@/app/reader/[author]/[d]/useZap';
+import ZapModal from '@/app/reader/[author]/[d]/ZapModal';
+import { literata } from '@/app/reader/[author]/[d]/readerFont';
+import { isDeleted, rebroadcast, userWriteRelays } from '@/nostr/rebroadcast';
 import RelayCoverage from '@/components/RelayCoverage';
 import { readingMinutes } from '@/utils/readingTime';
 import { loadProfileView, saveProfileView, type ProfileView } from '@/utils/profileViewCache';
 import { fetchEventsBounded, fetchEventBounded } from '@/utils/ndkFetch';
 import NDK, { NDKEvent } from '@nostr-dev-kit/ndk';
 import Link from 'next/link';
-import { ArrowLeftIcon, UserIcon, ClipboardDocumentIcon, EllipsisVerticalIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, UserIcon, EllipsisVerticalIcon, EllipsisHorizontalIcon, CheckIcon } from '@heroicons/react/24/outline';
+import { BoltIcon } from '@heroicons/react/24/solid';
 import Image from 'next/image';
 import styles from './page.module.css';
 import { getCachedHighlights, cacheUserHighlights, getCachedPosts, cacheUserPosts } from '@/utils/storage';
@@ -44,6 +50,9 @@ interface UserProfile {
   banner?: string;
   about?: string;
   nip05?: string;
+  website?: string;
+  lud16?: string;
+  lud06?: string;
   npub: string;
 }
 
@@ -72,7 +81,12 @@ interface ProfileHighlight {
   event?: NDKEvent; // Store the original NDKEvent for JSON viewing
 }
 
-type TabType = 'posts' | 'highlights';
+type TabType = 'latest' | 'top' | 'highlights';
+
+/** Rows shown before "Show more". */
+const PAGE_SIZE = 10;
+/** Generic tags every Longform article carries; not useful as topics. */
+const NON_TOPICS = new Set(['longform']);
 
 export default function ProfilePage() {
   const params = useParams();
@@ -89,7 +103,16 @@ export default function ProfilePage() {
   const [highlightsLoaded, setHighlightsLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [standaloneNdk, setStandaloneNdk] = useState<NDK | null>(null);
-  const [activeTab, setActiveTab] = useState<TabType>('posts');
+  const [activeTab, setActiveTab] = useState<TabType>('latest');
+  const [topic, setTopic] = useState<string | null>(null);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  /** Engagement per article id; null until loaded. */
+  const [engagement, setEngagement] = useState<Record<string, Engagement> | null>(null);
+  const [nip05Verified, setNip05Verified] = useState(false);
+  /** null: unknown (logged out, own profile, or still loading). */
+  const [isFollowing, setIsFollowing] = useState<boolean | null>(null);
+  const [followBusy, setFollowBusy] = useState(false);
+  const [mastheadMenuOpen, setMastheadMenuOpen] = useState(false);
   const [jsonModal, setJsonModal] = useState<{ visible: boolean; data: Record<string, unknown> | null }>({
     visible: false,
     data: null
@@ -503,30 +526,12 @@ export default function ProfilePage() {
       fetchAuthorEvents(ndkToUse, pubkey, { kinds: [KIND_DELETION] }, relays),
     ]);
 
-    // Create a set of deleted event IDs
-    const deletedEventIds = new Set<string>();
-    deletionQuery.forEach(deletionEvent => {
-      deletionEvent.tags.forEach((tag: string[]) => {
-        if (tag[0] === 'e') {
-          deletedEventIds.add(tag[1]);
-        }
-      });
-    });
-
-    nostrDebug(`Profile: Deleted event IDs processed: ${Array.from(deletedEventIds).length}`);
-
     const allPosts = Array.from(postsQuery);
     nostrDebug(`Profile: Found ${allPosts.length} total posts`);
 
     const profilePosts: ProfilePost[] = allPosts
-      .filter(event => {
-        // Filter out deleted posts
-        const isDeleted = deletedEventIds.has(event.id);
-        if (isDeleted) {
-          nostrDebug(`Profile: Removing deleted post: ${event.id}`);
-        }
-        return !isDeleted;
-      })
+      // Deleted by event id, or by address (kind:pubkey:d) up to the deletion time.
+      .filter(event => !isDeleted(event, deletionQuery))
       .map(event => {
         const title = event.tags.find(tag => tag[0] === 'title')?.[1] || 'Untitled';
         const summary = event.tags.find(tag => tag[0] === 'summary')?.[1] || '';
@@ -534,8 +539,11 @@ export default function ProfilePage() {
         const tags = event.tags.filter(tag => tag[0] === 't').map(tag => tag[1]);
         const dTag = event.tags.find(tag => tag[0] === 'd')?.[1];
 
-        // event.created_at is always in seconds (Unix timestamp)
-        const timestamp = event.created_at * 1000; // Convert seconds to milliseconds
+        // First publication date (edits keep it); some clients write milliseconds.
+        let publishedAt = parseInt(event.tags.find(tag => tag[0] === 'published_at')?.[1] ?? '', 10);
+        if (publishedAt > 1e11) publishedAt = Math.floor(publishedAt / 1000);
+        const seconds = Number.isFinite(publishedAt) && publishedAt > 0 && publishedAt <= event.created_at ? publishedAt : event.created_at;
+        const timestamp = seconds * 1000;
 
         return {
           id: event.id,
@@ -692,6 +700,9 @@ export default function ProfilePage() {
             banner: userProfile?.banner ?? cachedView?.profile.banner,
             about: userProfile?.bio ?? cachedView?.profile.about,
             nip05: userProfile?.nip05 ?? cachedView?.profile.nip05,
+            website: userProfile?.website ?? cachedView?.profile.website,
+            lud16: userProfile?.lud16 ?? cachedView?.profile.lud16,
+            lud06: userProfile?.lud06 ?? cachedView?.profile.lud06,
           },
           isPro,
           isLegend,
@@ -730,6 +741,133 @@ export default function ProfilePage() {
     };
   }, [params.identifier, contextNdk, standaloneNdk]);
 
+  const readNdk = contextNdk || standaloneNdk;
+  const profilePubkey = profile?.pubkey;
+  const viewingOwnProfile = isAuthenticated && !!currentUser?.pubkey && currentUser.pubkey === profilePubkey;
+
+  // Engagement per article (likes, comments, reposts, zaps), for the rows and the Top tab.
+  // Shown from this device's cache at once, then refreshed from relays.
+  useEffect(() => {
+    if (!readNdk || !profilePubkey || postsLoading || posts.length === 0) return;
+    let cancelled = false;
+    const cacheKey = `longform_profileEngagement:${profilePubkey}`;
+    try {
+      const cached = JSON.parse(localStorage.getItem(cacheKey) ?? 'null') as { at: number; byId: Record<string, Engagement> } | null;
+      if (cached?.byId) setEngagement(cached.byId);
+    } catch {
+      /* no cache */
+    }
+    (async () => {
+      try {
+        const { relays, writeRelays } = await relaysForAuthorDetailed(readNdk, profilePubkey);
+        const summaries = posts.map((p) => ({ id: p.id, dTag: p.dTag, title: p.title, created_at: Math.floor(p.published_at / 1000), hashtags: p.tags }));
+        const events = await loadEngagement(readNdk, profilePubkey, summaries, relays, writeRelays);
+        if (cancelled) return;
+        const byId: Record<string, Engagement> = {};
+        for (const p of posts) byId[p.id] = emptyEngagement();
+        for (const e of events) if (byId[e.article]) addTo(byId[e.article], e);
+        setEngagement(byId);
+        try {
+          localStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), byId }));
+        } catch {
+          /* storage full: fine */
+        }
+      } catch (error) {
+        console.error('Profile: engagement failed to load', error);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [readNdk, profilePubkey, posts, postsLoading]);
+
+  // A NIP-05 address counts as verified only when it resolves back to this key.
+  const profileNip05 = profile?.nip05;
+  useEffect(() => {
+    setNip05Verified(false);
+    if (!readNdk || !profileNip05 || !profilePubkey) return;
+    let cancelled = false;
+    resolveNip05(readNdk, profileNip05)
+      .then((pk) => !cancelled && setNip05Verified(pk === profilePubkey))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [readNdk, profileNip05, profilePubkey]);
+
+  // Whether the logged-in user follows this profile.
+  useEffect(() => {
+    setIsFollowing(null);
+    if (!contextNdk || !isAuthenticated || !currentUser?.pubkey || !profilePubkey || viewingOwnProfile) return;
+    let cancelled = false;
+    loadFollowList(contextNdk, currentUser.pubkey)
+      .then((list) => !cancelled && setIsFollowing(list.event ? follows(list, profilePubkey) : false))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [contextNdk, isAuthenticated, currentUser?.pubkey, profilePubkey, viewingOwnProfile]);
+
+  const handleToggleFollow = async () => {
+    if (!isAuthenticated || !currentUser?.pubkey) {
+      toast.error('Log in to follow people.');
+      return;
+    }
+    if (!profilePubkey || followBusy) return;
+    const next = !isFollowing;
+    setFollowBusy(true);
+    try {
+      const list = await publishFollowing(contextNdk, currentUser.pubkey, profilePubkey, next);
+      setIsFollowing(follows(list, profilePubkey));
+      toast.success(next ? 'Following' : 'Unfollowed');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not update your follow list.');
+    } finally {
+      setFollowBusy(false);
+    }
+  };
+
+  // Zap the person (no article attached).
+  const zapTarget = useMemo(() => (profilePubkey ? { pubkey: profilePubkey } : null), [profilePubkey]);
+  const { showZapModal, setShowZapModal, isZapping, handleZapIconClick, sendZap } = useZap({
+    post: zapTarget,
+    isAuthenticated,
+    writeNdk: contextNdk,
+    readNdk,
+    onZapped: () => undefined,
+  });
+
+  // Topics: hashtags on at least two of this author's articles.
+  const topics = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const post of posts) {
+      for (const tag of new Set(post.tags.map((t) => t.toLowerCase().trim()).filter(Boolean))) {
+        if (!NON_TOPICS.has(tag)) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+      }
+    }
+    return [...counts.entries()].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([tag]) => tag);
+  }, [posts]);
+
+  /** Latest article, featured above the list. */
+  const featured = posts[0] ?? null;
+  const listed = useMemo(() => {
+    const byTopic = topic ? posts.filter((p) => p.tags.some((t) => t.toLowerCase() === topic)) : posts;
+    if (activeTab === 'top') {
+      const score = (id: string) => (engagement?.[id] ? totalEngagement(engagement[id]) : 0);
+      const sats = (id: string) => engagement?.[id]?.sats ?? 0;
+      return [...byTopic].sort((a, b) => score(b.id) - score(a.id) || sats(b.id) - sats(a.id) || b.published_at - a.published_at);
+    }
+    // Latest without a topic: the featured article is already shown above.
+    return topic ? byTopic : byTopic.slice(1);
+  }, [posts, topic, activeTab, engagement]);
+
+  // A new profile, tab or topic starts from the first page of rows.
+  useEffect(() => setVisibleCount(PAGE_SIZE), [profilePubkey, activeTab, topic]);
+  useEffect(() => {
+    setTopic(null);
+    setEngagement(null);
+  }, [profilePubkey]);
+
   if (loading) {
     return (
       <div className={styles.container}>
@@ -763,9 +901,10 @@ export default function ProfilePage() {
   const handleCopyNpub = async () => {
     try {
       await navigator.clipboard.writeText(profile.npub);
-      // You could add a toast notification here if you want
+      toast.success('npub copied');
     } catch (error) {
       console.error('Failed to copy npub:', error);
+      toast.error('Could not copy the npub');
     }
   };
 
@@ -1133,91 +1272,121 @@ export default function ProfilePage() {
     }
   };
 
-  const renderPostsTab = () => (
+  const articleHref = (post: ProfilePost) =>
+    `/reader/${encodeURIComponent(profile.nip05 || profile.npub)}/${post.dTag || post.id}`;
+
+  const formatDate = (ms: number) =>
+    new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+
+  /** "Oct 17, 2025 · 4 min read · 7 likes · 2 comments · 142 sats" */
+  const postMeta = (post: ProfilePost) => {
+    const bits = [formatDate(post.published_at)];
+    if (post.readingMinutes !== undefined) bits.push(`${post.readingMinutes} min read`);
+    const e = engagement?.[post.id];
+    if (e) {
+      if (e.reactions) bits.push(`${e.reactions} ${e.reactions === 1 ? 'like' : 'likes'}`);
+      if (e.comments) bits.push(`${e.comments} ${e.comments === 1 ? 'comment' : 'comments'}`);
+      if (e.sats) bits.push(`${Math.round(e.sats).toLocaleString()} sats`);
+    }
+    return bits.join(' · ');
+  };
+
+  const renderArticles = () => (
     <>
       {isOwnProfile && <RelayCoverage />}
+      {topics.length >= 2 && (
+        <div className={styles.topics} role="group" aria-label="Topics">
+          <button
+            type="button"
+            className={`${styles.topicChip} ${topic === null ? styles.topicChipOn : ''}`}
+            aria-pressed={topic === null}
+            onClick={() => setTopic(null)}
+          >
+            All
+          </button>
+          {topics.map((t) => (
+            <button
+              key={t}
+              type="button"
+              className={`${styles.topicChip} ${topic === t ? styles.topicChipOn : ''}`}
+              aria-pressed={topic === t}
+              onClick={() => setTopic(topic === t ? null : t)}
+            >
+              #{t}
+            </button>
+          ))}
+        </div>
+      )}
       {postsLoading && posts.length === 0 ? (
-        <div className={styles.postsGrid} aria-busy="true" aria-label="Loading posts">
+        <div className={styles.rows} aria-busy="true" aria-label="Loading articles">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className={styles.postCardWrapper} aria-hidden="true">
-              <div className={`${styles.postCard} ${styles.skeletonCard}`}>
-                <div className={`${styles.postImage} ${styles.skeleton}`} />
-                <div className={styles.postContent}>
-                  <div className={`${styles.skeleton} ${styles.skeletonTitle}`} />
-                  <div className={`${styles.skeleton} ${styles.skeletonLine}`} />
-                  <div className={`${styles.skeleton} ${styles.skeletonLineShort}`} />
-                  <div className={`${styles.skeleton} ${styles.skeletonMeta}`} />
-                </div>
+            <div key={i} className={styles.row} aria-hidden="true">
+              <div className={styles.rowText}>
+                <div className={`${styles.skeleton} ${styles.skeletonTitle}`} />
+                <div className={`${styles.skeleton} ${styles.skeletonLine}`} />
+                <div className={`${styles.skeleton} ${styles.skeletonMeta}`} />
               </div>
+              <div className={`${styles.rowThumb} ${styles.skeleton}`} />
             </div>
           ))}
         </div>
-      ) : posts.length === 0 ? (
+      ) : listed.length === 0 ? (
         <div className={styles.noPosts}>
-          <p>No posts found for this user.</p>
+          <p>{posts.length === 0 ? 'No articles yet.' : 'No articles with this topic.'}</p>
         </div>
       ) : (
-        <div className={styles.postsGrid}>
-          {posts.map((post) => (
-            <div key={post.id} className={styles.postCardWrapper}>
-              <Link
-                href={`/reader/${encodeURIComponent(profile.nip05 || profile.npub)}/${post.dTag || post.id}`}
-                className={styles.postCard}
-                onClick={(e) => {
-                  // Don't navigate if clicking on the context menu
-                  if ((e.target as HTMLElement).closest(`[data-context-menu]`)) {
-                    e.preventDefault();
-                  }
-                }}
-              >
-                {post.image && (
-                  <div className={styles.postImage}>
+        <>
+          <ol className={styles.rows}>
+            {listed.slice(0, visibleCount).map((post) => (
+              <li key={post.id} className={styles.rowItem}>
+                <Link
+                  href={articleHref(post)}
+                  className={styles.row}
+                  onClick={(e) => {
+                    if ((e.target as HTMLElement).closest('[data-context-menu]')) e.preventDefault();
+                  }}
+                >
+                  <div className={styles.rowText}>
+                    <h3 className={styles.rowTitle}>{post.title}</h3>
+                    {post.summary && <p className={styles.rowSummary}>{post.summary}</p>}
+                    <p className={styles.rowMeta}>
+                      <span>{postMeta(post)}</span>
+                      <button
+                        type="button"
+                        className={styles.rowMenu}
+                        onClick={(e) => openPostContextMenu(e, post.id)}
+                        data-context-menu
+                        aria-label={`More options for ${post.title}`}
+                      >
+                        <EllipsisHorizontalIcon className={styles.rowMenuIcon} />
+                      </button>
+                    </p>
+                  </div>
+                  {post.image ? (
                     <Image
                       src={post.image}
-                      alt={post.title}
-                      width={400}
-                      height={300}
-                      sizes="(max-width: 640px) 40vw, 300px"
-                      className={styles.postImageContent}
+                      alt=""
+                      width={224}
+                      height={168}
+                      sizes="(max-width: 640px) 72px, 112px"
+                      className={styles.rowThumb}
+                      unoptimized
                     />
-                  </div>
-                )}
-                <div className={styles.postContent}>
-                  <div className={styles.postHeader}>
-                    <button
-                      className={styles.contextMenuButton}
-                      onClick={(e) => openPostContextMenu(e, post.id)}
-                      data-context-menu
-                      aria-label={`More options for ${post.title}`}
-                    >
-                      <EllipsisVerticalIcon className={styles.contextMenuIcon} />
-                    </button>
-                  </div>
-                  {/* No author byline: every post on a profile is by this author. */}
-                  <h3 className={styles.postTitle}>{post.title}</h3>
-                  {post.summary && (
-                    <p className={styles.postSummary}>{post.summary}</p>
+                  ) : (
+                    <div className={`${styles.rowThumb} ${styles.rowThumbEmpty}`} aria-hidden="true">
+                      {post.title.replace(/^(how to |the )/i, '').charAt(0).toUpperCase()}
+                    </div>
                   )}
-                  <p className={styles.postMeta}>
-                    <time dateTime={new Date(post.published_at).toISOString()}>
-                      {new Date(post.published_at).toLocaleDateString(undefined, {
-                        month: 'short',
-                        day: 'numeric',
-                        year: 'numeric',
-                      })}
-                    </time>
-                    {post.readingMinutes !== undefined && (
-                      <>
-                        <span aria-hidden="true"> · </span>
-                        {post.readingMinutes} min read
-                      </>
-                    )}
-                  </p>
-                </div>
-              </Link>
-            </div>
-          ))}
-        </div>
+                </Link>
+              </li>
+            ))}
+          </ol>
+          {listed.length > visibleCount && (
+            <button type="button" className={styles.showMore} onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}>
+              Show more
+            </button>
+          )}
+        </>
       )}
     </>
   );
@@ -1280,102 +1449,226 @@ export default function ProfilePage() {
   );
 
 
+  const firstPublished = posts.length > 0 ? Math.min(...posts.map((p) => p.published_at)) : null;
+  const facts = [
+    posts.length > 0 ? `${posts.length} ${posts.length === 1 ? 'article' : 'articles'}` : null,
+    firstPublished ? `Writing since ${new Date(firstPublished).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}` : null,
+  ].filter(Boolean);
+  const canZap = !!(profile.lud16 || profile.lud06);
+  const website = profile.website?.trim();
+  const websiteLabel = website?.replace(/^https?:\/\//, '').replace(/\/$/, '');
+
   return (
-    <div 
-      className={`${styles.container} ${profileBackground ? styles.hasBackground : ''}`}
-      style={profileBackground ? {
-        backgroundImage: `url(${profileBackground})`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat',
-        backgroundAttachment: 'fixed',
-      } as React.CSSProperties : undefined}
-    >
-      <div className={styles.mainContent}>
-        <div className={styles.profile}>
-          <div className={styles.bannerWrapper}>
-            <div
-              className={`${styles.banner} ${!profile.banner ? styles.bannerPlaceholder : ''}`}
-              style={profile.banner ? { backgroundImage: `url(${profile.banner})` } : undefined}
-            />
-            <div className={styles.profileImage}>
-              {profile.picture ? (
-                <Image
-                  src={profile.picture}
-                  alt={displayName}
-                  width={104}
-                  height={104}
-                  sizes="(max-width: 640px) 88px, 104px"
-                  className={`${styles.avatar} ${isProfileLegend ? styles.legendAvatar : ''}`}
-                  unoptimized
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none';
-                    e.currentTarget.nextElementSibling?.classList.remove(styles.hidden);
-                  }}
-                />
-              ) : null}
-              {(!profile.picture || profile.picture === '') && (
-                <div className={`${styles.avatarPlaceholder} ${profile.picture ? styles.hidden : ''} ${isProfileLegend ? styles.legendAvatar : ''}`}>
-                  <UserIcon className={styles.placeholderIcon} />
+    <div className={`${styles.container} ${literata.variable}`}>
+      <div className={styles.page}>
+        {/* Soft band behind the masthead: a PRO/Legend custom background, or a tint. */}
+        <div
+          className={`${styles.band} ${profileBackground ? styles.bandImage : ''}`}
+          style={profileBackground ? { backgroundImage: `url(${profileBackground})` } : undefined}
+          aria-hidden="true"
+        />
+
+        <header className={styles.masthead}>
+          <div className={styles.mastheadAvatar}>
+            {profile.picture ? (
+              <Image
+                src={profile.picture}
+                alt=""
+                width={112}
+                height={112}
+                sizes="(max-width: 640px) 88px, 112px"
+                className={`${styles.avatar} ${isProfileLegend ? styles.legendAvatar : ''}`}
+                unoptimized
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                }}
+              />
+            ) : (
+              <div className={`${styles.avatarPlaceholder} ${isProfileLegend ? styles.legendAvatar : ''}`}>
+                <UserIcon className={styles.placeholderIcon} />
+              </div>
+            )}
+          </div>
+
+          <div className={styles.mastheadText}>
+            <div className={styles.nameRow}>
+              <h1 className={styles.profileName}>{displayName}</h1>
+              {isProfileLegend && <span className={styles.legendBadge}>Legend</span>}
+              {!isProfileLegend && isProfilePro && <span className={styles.proBadge}>PRO</span>}
+            </div>
+            <p className={styles.handle} title={profile.npub}>
+              {nip05Verified && <CheckIcon className={styles.verifiedIcon} aria-label="Verified" />}
+              {profile.nip05 || truncatedNpub}
+            </p>
+            {facts.length > 0 && <p className={styles.facts}>{facts.join(' · ')}</p>}
+          </div>
+
+          <div className={styles.actions}>
+            {isOwnProfile ? (
+              <Link href="/dashboard" className={styles.primaryAction}>
+                Dashboard
+              </Link>
+            ) : (
+              isAuthenticated && (
+                <button
+                  type="button"
+                  className={`${styles.primaryAction} ${isFollowing ? styles.primaryActionOn : ''}`}
+                  onClick={handleToggleFollow}
+                  disabled={followBusy || isFollowing === null}
+                  aria-pressed={!!isFollowing}
+                >
+                  {followBusy ? 'Saving…' : isFollowing ? 'Following' : 'Follow'}
+                </button>
+              )
+            )}
+            {canZap && !isOwnProfile && (
+              <button type="button" className={styles.secondaryAction} onClick={handleZapIconClick} disabled={isZapping}>
+                <BoltIcon className={styles.zapIcon} aria-hidden="true" />
+                Zap
+              </button>
+            )}
+            <div className={styles.moreWrap}>
+              <button
+                type="button"
+                className={styles.iconAction}
+                aria-label="More actions"
+                aria-expanded={mastheadMenuOpen}
+                onClick={() => setMastheadMenuOpen((o) => !o)}
+              >
+                <EllipsisHorizontalIcon className={styles.iconActionIcon} />
+              </button>
+              {mastheadMenuOpen && (
+                <div className={styles.mastheadMenu} role="menu" onMouseLeave={() => setMastheadMenuOpen(false)}>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={styles.contextMenuItem}
+                    onClick={() => {
+                      setMastheadMenuOpen(false);
+                      void handleCopyNpub();
+                    }}
+                  >
+                    Copy npub
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={styles.contextMenuItem}
+                    onClick={() => {
+                      setMastheadMenuOpen(false);
+                      void navigator.clipboard
+                        ?.writeText(window.location.href)
+                        .then(() => toast.success('Profile link copied'))
+                        .catch(() => toast.error('Could not copy the link'));
+                    }}
+                  >
+                    Copy profile link
+                  </button>
                 </div>
               )}
             </div>
           </div>
+        </header>
 
-          <div className={styles.profileHeader}>
-            <div className={styles.profileInfo}>
-              <div className={styles.profileNameContainer}>
-                <h1 className={styles.profileName}>
-                  {displayName}
-                </h1>
-                {isProfileLegend && (
-                  <span className={styles.legendBadge}>Legend</span>
-                )}
-                {!isProfileLegend && isProfilePro && (
-                  <span className={styles.proBadge}>PRO</span>
-                )}
-              </div>
-              <div className={styles.handleRow}>
-                <span className={styles.handleValue} title={profile.npub}>
-                  {profile.nip05 || truncatedNpub}
-                </span>
-                <button
-                  onClick={handleCopyNpub}
-                  className={styles.copyButton}
-                  title="Copy npub"
-                >
-                  <ClipboardDocumentIcon className={styles.copyIcon} />
-                </button>
-              </div>
-              {profile.about && (
-                <p className={styles.profileBio}>{profile.about}</p>
+        {featured && (
+          <section className={styles.featured} aria-label="Latest article">
+            <p className={styles.eyebrow}>Latest</p>
+            <Link href={articleHref(featured)} className={styles.featuredLink}>
+              {featured.image && (
+                <Image
+                  src={featured.image}
+                  alt=""
+                  width={1200}
+                  height={675}
+                  sizes="(max-width: 768px) 100vw, 700px"
+                  className={styles.featuredImage}
+                  unoptimized
+                />
               )}
-            </div>
+              <div className={styles.featuredText}>
+                <h2 className={styles.featuredTitle}>{featured.title}</h2>
+                {featured.summary && <p className={styles.featuredSummary}>{featured.summary}</p>}
+                <p className={styles.rowMeta}>
+                  <span>{postMeta(featured)}</span>
+                </p>
+              </div>
+            </Link>
+          </section>
+        )}
+
+        <div className={styles.tabsContainer}>
+          <div className={styles.tabsHeader} role="tablist" aria-label="Articles">
+            {(
+              [
+                ['latest', 'Latest'],
+                ['top', 'Top'],
+                ['highlights', `Highlights${highlights.length ? ` (${highlights.length})` : ''}`],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === key}
+                className={`${styles.tabButton} ${activeTab === key ? styles.activeTab : ''}`}
+                onClick={() => handleTabChange(key)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
 
-          <div className={styles.tabsContainer}>
-            <div className={styles.tabsHeader}>
-              <button
-                className={`${styles.tabButton} ${activeTab === 'posts' ? styles.activeTab : ''}`}
-                onClick={() => handleTabChange('posts')}
-              >
-                Posts ({posts.length})
-              </button>
-              <button
-                className={`${styles.tabButton} ${activeTab === 'highlights' ? styles.activeTab : ''}`}
-                onClick={() => handleTabChange('highlights')}
-              >
-                Highlights ({highlights.length})
-              </button>
-            </div>
-
-            <div className={styles.tabContent}>
-              {activeTab === 'posts' && renderPostsTab()}
-              {activeTab === 'highlights' && renderHighlightsTab()}
-            </div>
+          <div className={styles.tabContent}>
+            {activeTab === 'highlights' ? renderHighlightsTab() : renderArticles()}
           </div>
         </div>
+
+        {(website || profile.lud16 || profile.nip05) && (
+          <section className={styles.about} aria-labelledby="about-title">
+            <h2 id="about-title" className={styles.aboutTitle}>
+              About
+            </h2>
+            <dl className={styles.aboutList}>
+              {website && (
+                <>
+                  <dt>Website</dt>
+                  <dd>
+                    <a href={/^https?:\/\//.test(website) ? website : `https://${website}`} target="_blank" rel="noopener noreferrer">
+                      {websiteLabel}
+                    </a>
+                  </dd>
+                </>
+              )}
+              {profile.lud16 && (
+                <>
+                  <dt>Lightning</dt>
+                  <dd>{profile.lud16}</dd>
+                </>
+              )}
+              {profile.nip05 && (
+                <>
+                  <dt>Nostr</dt>
+                  <dd>{profile.nip05}</dd>
+                </>
+              )}
+              {topics.length > 0 && (
+                <>
+                  <dt>Topics</dt>
+                  <dd>{topics.slice(0, 5).join(' · ')}</dd>
+                </>
+              )}
+            </dl>
+          </section>
+        )}
       </div>
+
+      <ZapModal
+        isOpen={showZapModal}
+        onClose={() => setShowZapModal(false)}
+        onZap={sendZap}
+        isZapping={isZapping}
+        authorName={displayName}
+      />
 
       {/* Context Menu */}
       {contextMenu.visible && (
