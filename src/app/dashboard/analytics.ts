@@ -305,3 +305,86 @@ export function buildHashtagPerformance(
     ? { tags: repeated, minArticles: MIN_ARTICLES_PER_TAG }
     : { tags: all, minArticles: 1 };
 }
+
+// ---- One article ------------------------------------------------------------
+
+const ENGAGEMENT_COLUMN = { reaction: 0, comment: 1, repost: 2, zap: 3 } as const;
+
+/** [reactions, comments, reposts, zaps] and [sats] per bucket. */
+function seriesFor(buckets: Bucket[], events: EngagementEvent[]) {
+  const engagement = buckets.map(() => [0, 0, 0, 0]);
+  const sats = buckets.map(() => [0]);
+  for (const event of events) {
+    // Engagement from before the first bucket (e.g. on an earlier draft) counts in the first.
+    const i = event.at < (buckets[0]?.start ?? 0) ? 0 : bucketIndex(buckets, event.at);
+    if (i < 0) continue;
+    engagement[i][ENGAGEMENT_COLUMN[event.type]]++;
+    if (event.type === 'zap') sats[i][0] += event.sats ?? 0;
+  }
+  return { engagement, sats };
+}
+
+export type ArticleDetail = {
+  totals: Engagement;
+  /** Daily, from the publishing day: up to 30 days. */
+  early: { buckets: Bucket[]; engagement: number[][]; sats: number[][] };
+  /** Monthly, from the publishing month to now. */
+  lifetime: { buckets: Bucket[]; engagement: number[][]; sats: number[][] };
+  /** Share of all interactions that arrived in the first 7 days, once the article is a week old. */
+  firstWeekShare: number | null;
+  reactions: { emoji: string; url?: string; count: number }[];
+  supporters: { pubkey: string; tally: Engagement }[];
+};
+
+export const EARLY_DAYS = 30;
+
+export function buildArticleDetail(article: ArticleSummary, allEvents: EngagementEvent[], now: Date): ArticleDetail {
+  const events = allEvents.filter((e) => e.article === article.id);
+  const totals = emptyEngagement();
+  const bySupporter = new Map<string, Engagement>();
+  const reactionCounts = new Map<string, { emoji: string; url?: string; count: number }>();
+  for (const event of events) {
+    addTo(totals, event);
+    let tally = bySupporter.get(event.by);
+    if (!tally) bySupporter.set(event.by, (tally = emptyEngagement()));
+    addTo(tally, event);
+    if (event.type === 'reaction') {
+      // "+" is a plain like (NIP-25): counted with 👍.
+      const emoji = !event.emoji || event.emoji === '+' ? '👍' : event.emoji;
+      const entry = reactionCounts.get(emoji) ?? { emoji, url: event.emojiUrl, count: 0 };
+      entry.count++;
+      reactionCounts.set(emoji, entry);
+    }
+  }
+
+  // Daily buckets from the publishing day.
+  const published = startOfDay(new Date(article.created_at * 1000));
+  const today = startOfDay(now);
+  const days: Bucket[] = [];
+  for (let n = 0; n < EARLY_DAYS; n++) {
+    const day = new Date(published);
+    day.setDate(day.getDate() + n);
+    if (day > today) break;
+    const next = new Date(day);
+    next.setDate(next.getDate() + 1);
+    const date = day.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    days.push({ start: secs(day), end: secs(next), label: `Day ${n + 1}`, longLabel: `Day ${n + 1} · ${date}` });
+  }
+  const lifetimeBuckets = bucketsFor('all', now, article.created_at);
+
+  const weekEnd = secs(published) + 7 * 86400;
+  const total = totalEngagement(totals);
+  const firstWeekShare =
+    total > 0 && secs(now) >= weekEnd ? events.filter((e) => e.at < weekEnd).length / total : null;
+
+  return {
+    totals,
+    early: { buckets: days, ...seriesFor(days, events) },
+    lifetime: { buckets: lifetimeBuckets, ...seriesFor(lifetimeBuckets, events) },
+    firstWeekShare,
+    reactions: [...reactionCounts.values()].sort((a, b) => b.count - a.count),
+    supporters: [...bySupporter.entries()]
+      .map(([pubkey, tally]) => ({ pubkey, tally }))
+      .sort((a, b) => b.tally.sats - a.tally.sats || totalEngagement(b.tally) - totalEngagement(a.tally)),
+  };
+}

@@ -20,7 +20,6 @@ type Props = {
   articles: ArticleSummary[];
   perArticle: Map<string, Engagement>;
   loading: boolean;
-  authorPath: string;
   rangeDescription: string;
 };
 
@@ -28,7 +27,7 @@ const valueOf = (key: SortKey, article: ArticleSummary, e: Engagement): number =
   key === 'published' ? article.created_at : key === 'total' ? totalEngagement(e) : e[key];
 
 /** Every article with its engagement in the range, sortable by any column. */
-export default function ArticlesTable({ articles, perArticle, loading, authorPath, rangeDescription }: Props) {
+export default function ArticlesTable({ articles, perArticle, loading, rangeDescription }: Props) {
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'published', desc: true });
 
   const rows = useMemo(() => {
@@ -89,7 +88,7 @@ export default function ArticlesTable({ articles, perArticle, loading, authorPat
               {rows.map(({ article, stats }) => (
                 <tr key={article.id}>
                   <th scope="row" className={styles.titleCol}>
-                    <Link href={`/reader/${authorPath}/${article.dTag || article.id}`} className={styles.articleLink}>
+                    <Link href={`/dashboard/article/${encodeURIComponent(article.dTag || article.id)}`} className={styles.articleLink}>
                       {article.title}
                     </Link>
                     <span className={styles.meta}>

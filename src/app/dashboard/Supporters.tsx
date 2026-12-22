@@ -9,6 +9,8 @@ type Props = {
   profiles: Record<string, SupporterProfile>;
   loading: boolean;
   npubOf: (pubkey: string) => string;
+  title?: string;
+  emptyText?: string;
 };
 
 const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
@@ -28,12 +30,19 @@ function Avatar({ name, picture, pubkey }: { name: string; picture?: string; pub
 }
 
 /** The people who zapped, reacted, commented and reposted most in the range. */
-export default function Supporters({ supporters, profiles, loading, npubOf }: Props) {
+export default function Supporters({
+  supporters,
+  profiles,
+  loading,
+  npubOf,
+  title = 'Top supporters',
+  emptyText = 'No supporters in this period yet.',
+}: Props) {
   return (
     <section className={styles.card} aria-labelledby="supporters-title">
       <div className={styles.head}>
         <h2 id="supporters-title" className={styles.title}>
-          Top supporters
+          {title}
         </h2>
         <p className={styles.note}>Ranked by sats, then interactions</p>
       </div>
@@ -41,7 +50,7 @@ export default function Supporters({ supporters, profiles, loading, npubOf }: Pr
       {loading ? (
         <p className={styles.empty}>Loading supporters…</p>
       ) : supporters.length === 0 ? (
-        <p className={styles.empty}>No supporters in this period yet.</p>
+        <p className={styles.empty}>{emptyText}</p>
       ) : (
         <ol className={styles.list}>
           {supporters.map(({ pubkey, tally }, index) => {

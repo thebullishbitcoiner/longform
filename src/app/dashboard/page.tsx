@@ -3,36 +3,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { nip19 } from 'nostr-tools';
 import { ChatBubbleLeftIcon, BoltIcon, ArrowPathIcon, DocumentTextIcon, HandThumbUpIcon } from '@heroicons/react/24/outline';
-import toast from 'react-hot-toast';
-import { useNostr } from '@/contexts/NostrContext';
 import { AuthGuard } from '@/components/AuthGuard';
-import { nostrDebug } from '@/nostr/debug';
-import { CONTACT_LIST_RELAYS } from '@/config/relays';
-import {
-  addTo,
-  type DashboardData,
-  emptyEngagement,
-  type Engagement,
-  loadArticles,
-  loadCachedDashboard,
-  loadEngagement,
-  loadProfiles,
-  saveCachedDashboard,
-  type SupporterProfile,
-} from '@/nostr/dashboardStats';
+import { addTo, emptyEngagement, type Engagement } from '@/nostr/dashboardStats';
 import {
   buildHashtagPerformance,
   buildPublishing,
   buildView,
   RANGES,
   type RangeKey,
-  supporterPubkeys,
 } from './analytics';
 import ColumnChart, { type ChartSeries } from './ColumnChart';
 import ArticlesTable from './ArticlesTable';
 import Supporters from './Supporters';
 import PublishingHeatmap from './PublishingHeatmap';
 import HashtagPerformance from './HashtagPerformance';
+import { useDashboardData } from './useDashboardData';
 import styles from './page.module.css';
 
 const RANGE_KEY = 'longform_dashboardRange';
@@ -55,12 +40,7 @@ function readRange(): RangeKey {
 }
 
 const DashboardPage: React.FC = () => {
-  const { ndk, isAuthenticated, currentUser } = useNostr();
-  const pubkey = currentUser?.pubkey;
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [profiles, setProfiles] = useState<Record<string, SupporterProfile>>({});
-  /** True while anything is still being fetched (cached data may be on screen). */
-  const [refreshing, setRefreshing] = useState(true);
+  const { data, profiles, refreshing } = useDashboardData();
   const [range, setRange] = useState<RangeKey>('1y');
 
   useEffect(() => setRange(readRange()), []);
@@ -73,56 +53,6 @@ const DashboardPage: React.FC = () => {
     }
   };
 
-  useEffect(() => {
-    if (!ndk || !isAuthenticated || !pubkey) {
-      setRefreshing(false);
-      return;
-    }
-    let cancelled = false;
-    const cached = loadCachedDashboard(pubkey);
-    setData(cached);
-    setProfiles(cached?.profiles ?? {});
-    setRefreshing(true);
-
-    let shown = !!cached;
-    (async () => {
-      try {
-        const { articles, relays, writeRelays } = await loadArticles(ndk, pubkey);
-        if (cancelled) return;
-        // Show articles and hashtags right away; keep cached engagement until fresh numbers arrive.
-        setData((prev) => ({ articles, events: prev?.events ?? null }));
-        shown = true;
-
-        const events = await loadEngagement(ndk, pubkey, articles, relays, writeRelays);
-        if (cancelled) return;
-        const fresh = { articles, events };
-        setData(fresh);
-        nostrDebug('Dashboard: loaded', articles.length, 'articles,', events.length, 'engagement events');
-
-        // Names and pictures for the people in the supporters lists.
-        const wanted = supporterPubkeys(articles, events, new Date());
-        const fetched = await loadProfiles(ndk, wanted, [...new Set([...relays, ...CONTACT_LIST_RELAYS])]).catch(
-          () => ({}) as Record<string, SupporterProfile>
-        );
-        if (cancelled) return;
-        const merged = { ...(cached?.profiles ?? {}), ...fetched };
-        const kept = Object.fromEntries(wanted.filter((pk) => merged[pk]).map((pk) => [pk, merged[pk]]));
-        setProfiles(kept);
-        saveCachedDashboard(pubkey, fresh, kept);
-      } catch (error: unknown) {
-        console.error('Dashboard: Error loading dashboard:', error);
-        if (cancelled) return;
-        // With something on screen, keep it; otherwise the page shows the error state.
-        if (shown) toast.error('Could not refresh the dashboard');
-      } finally {
-        if (!cancelled) setRefreshing(false);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [ndk, isAuthenticated, pubkey]);
 
   const view = useMemo(
     () => (data ? buildView(range, data.articles, data.events ?? [], new Date()) : null),
@@ -147,7 +77,6 @@ const DashboardPage: React.FC = () => {
   const engagementLoaded = !!data?.events;
   const rangeInfo = RANGES.find((r) => r.key === range)!;
 
-  const authorPath = encodeURIComponent(currentUser?.nip05 || currentUser?.npub || pubkey || '');
   const pending = <span className={styles['stat-pending']} aria-label="Loading" />;
 
   return (
@@ -272,7 +201,7 @@ const DashboardPage: React.FC = () => {
               loading={!engagementLoaded}
             />
 
-            {publishing && <PublishingHeatmap view={publishing} lifetime={lifetime} authorPath={authorPath} />}
+            {publishing && <PublishingHeatmap view={publishing} lifetime={lifetime} />}
 
             <Supporters
               supporters={view.supporters}
@@ -285,7 +214,6 @@ const DashboardPage: React.FC = () => {
               articles={data.articles}
               perArticle={view.perArticle}
               loading={!engagementLoaded}
-              authorPath={authorPath}
               rangeDescription={rangeInfo.description}
             />
 

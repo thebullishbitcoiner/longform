@@ -1,0 +1,153 @@
+.header {
+  margin-bottom: 1.5rem;
+}
+
+.eyebrow {
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #8b5cf6;
+  margin: 0 0 0.375rem;
+}
+
+.title {
+  font-size: 1.75rem;
+  line-height: 1.25;
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0 0 0.5rem;
+}
+
+.meta {
+  font-size: 0.875rem;
+  color: #a1a1aa;
+  margin: 0;
+}
+
+.readLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: #e4e4e7;
+  text-decoration: underline;
+  text-decoration-color: #52525b;
+  text-underline-offset: 2px;
+}
+
+.readIcon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0 0;
+}
+
+.tags li {
+  font-size: 0.75rem;
+  color: #d4d4d8;
+  background: #27272a;
+  border-radius: 999px;
+  padding: 0.25rem 0.625rem;
+}
+
+.insight {
+  font-size: 0.9375rem;
+  color: #a1a1aa;
+  margin: -0.25rem 0 1.25rem;
+}
+
+.insight strong {
+  color: #ffffff;
+}
+
+.card {
+  background: #18181b;
+  border: 1px solid #27272a;
+  border-radius: 12px;
+  padding: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.cardTitle {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: #ffffff;
+  margin: 0 0 0.75rem;
+}
+
+.empty {
+  font-size: 0.875rem;
+  color: #71717a;
+  text-align: center;
+  padding: 1rem 0;
+  margin: 0;
+}
+
+.reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.reaction {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  background: #27272a;
+  border-radius: 999px;
+  padding: 0.3125rem 0.75rem 0.3125rem 0.5rem;
+}
+
+.reactionGlyph {
+  display: inline-flex;
+  align-items: center;
+  font-size: 1.125rem;
+  line-height: 1;
+  max-width: 8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.customEmoji {
+  width: 1.25rem;
+  height: 1.25rem;
+  object-fit: contain;
+}
+
+.reactionCount {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.more {
+  font-size: 0.8125rem;
+  color: #71717a;
+  margin: -0.75rem 0 1.5rem;
+  text-align: center;
+}
+
+.backLink {
+  display: inline-block;
+  margin-top: 0.75rem;
+  color: #e4e4e7;
+  text-decoration: underline;
+}
+
+@media (max-width: 768px) {
+  .title {
+    font-size: 1.5rem;
+  }
+}

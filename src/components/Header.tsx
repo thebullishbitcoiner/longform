@@ -15,6 +15,7 @@ const TOP_LEVEL = new Set(['/', '/reader']);
 /** Where "back" goes when there's no in-app page to return to (deep link, fresh launch). */
 function parentPath(pathname: string): string {
   if (pathname.startsWith('/reader/') || pathname.startsWith('/profile/')) return '/reader';
+  if (pathname.startsWith('/dashboard/')) return '/dashboard';
   return '/';
 }
 

@@ -47,6 +47,9 @@ export type EngagementEvent = {
   by: string;
   /** Zaps only. */
   sats?: number;
+  /** Reactions only: the emoji ("+" is a plain like), and the image of a custom emoji. */
+  emoji?: string;
+  emojiUrl?: string;
 };
 
 export type Engagement = {
@@ -225,9 +228,15 @@ export async function loadEngagement(
   };
 
   const out: EngagementEvent[] = [];
-  const push = (article: string | undefined, type: EngagementType, event: NDKEvent, by = event.pubkey, sats?: number) => {
+  const push = (
+    article: string | undefined,
+    type: EngagementType,
+    event: NDKEvent,
+    by = event.pubkey,
+    extra: Partial<EngagementEvent> = {}
+  ) => {
     if (!article) return;
-    out.push({ article, type, at: event.created_at ?? 0, by, ...(sats !== undefined ? { sats } : {}) });
+    out.push({ article, type, at: event.created_at ?? 0, by, ...extra });
   };
 
   for (const events of batches) {
@@ -240,7 +249,7 @@ export async function loadEngagement(
         if (!parsed) continue;
         const sender = zapSender(event, parsed.zapperPubkey);
         if (sender === pubkey) continue;
-        push(target(event, ['a', 'e']), 'zap', event, sender, Math.round(parsed.amount));
+        push(target(event, ['a', 'e']), 'zap', event, sender, { sats: Math.round(parsed.amount) });
         continue;
       }
 
@@ -249,7 +258,14 @@ export async function loadEngagement(
       if (event.kind === KIND_REACTION) {
         const content = event.content.trim();
         if (content === '' || content === '-') continue;
-        push(target(event, ['a', 'e']), 'reaction', event);
+        const shortcode = /^:([\w-]+):$/.exec(content)?.[1];
+        const emojiUrl = shortcode
+          ? event.tags.find((t) => t[0] === 'emoji' && t[1] === shortcode)?.[2]
+          : undefined;
+        push(target(event, ['a', 'e']), 'reaction', event, event.pubkey, {
+          emoji: content.slice(0, 64),
+          ...(emojiUrl ? { emojiUrl } : {}),
+        });
       } else if (event.kind === KIND_NIP22_COMMENT) {
         push(target(event, ['A', 'E', 'a', 'e']), 'comment', event);
       } else if ((KINDS_REPOST as readonly number[]).includes(event.kind ?? -1)) {

@@ -11,7 +11,6 @@ type Props = {
   view: PublishingView;
   /** Lifetime engagement per article id, once loaded. */
   lifetime: Map<string, Engagement> | null;
-  authorPath: string;
 };
 
 const WEEKDAYS = ['Mon', '', 'Wed', '', 'Fri', '', ''];
@@ -24,7 +23,7 @@ const longDate = (at: number) =>
   new Date(at * 1000).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 
 /** Calendar of publishing days in the range, one column per week. */
-export default function PublishingHeatmap({ view, lifetime, authorPath }: Props) {
+export default function PublishingHeatmap({ view, lifetime }: Props) {
   const [selected, setSelected] = useState<HeatmapDay | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -127,7 +126,7 @@ export default function PublishingHeatmap({ view, lifetime, authorPath }: Props)
                 const tally = lifetime?.get(article.id);
                 return (
                   <span key={article.id} className={styles.detailArticle}>
-                    <Link href={`/reader/${authorPath}/${article.dTag || article.id}`}>{article.title}</Link>
+                    <Link href={`/dashboard/article/${encodeURIComponent(article.dTag || article.id)}`}>{article.title}</Link>
                     {tally && (
                       <span className={styles.detailStats}>
                         {' '}
