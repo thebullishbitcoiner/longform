@@ -11,6 +11,7 @@ import {
   HandThumbUpIcon,
 } from '@heroicons/react/24/outline';
 import { AuthGuard } from '@/components/AuthGuard';
+import PageSkeleton from '@/components/PageSkeleton';
 import { addTo, emptyEngagement, type Engagement } from '@/nostr/dashboardStats';
 import {
   buildHashtagPerformance,
@@ -127,10 +128,7 @@ const DashboardPage: React.FC = () => {
     <AuthGuard>
       {!data && refreshing ? (
         <main>
-          <div className="loading-content">
-            <div className="loading-spinner"></div>
-            <p className="loading-text">Loading your dashboard...</p>
-          </div>
+          <PageSkeleton variant="dashboard" />
         </main>
       ) : !data || !view ? (
         <main>

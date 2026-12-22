@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useNostr } from '@/contexts/NostrContext';
 import { AuthGuard } from '@/components/AuthGuard';
+import PageSkeleton from '@/components/PageSkeleton';
 import ArticleDetailView from '../../ArticleDetailView';
 import { useDashboardData } from '../../useDashboardData';
 import dashboardStyles from '../../page.module.css';
@@ -37,10 +38,7 @@ export default function ArticleDashboardPage() {
       ) : (
         <main>
           {refreshing || !data ? (
-            <div className="loading-content">
-              <div className="loading-spinner"></div>
-              <p className="loading-text">Loading article stats...</p>
-            </div>
+            <PageSkeleton variant="dashboard" />
           ) : (
             <div className={dashboardStyles['dashboard-error']}>
               <p>This article wasn&apos;t found among your published articles.</p>

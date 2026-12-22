@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import Longform from '@/components/Longform';
+import WriteFab from '@/components/WriteFab';
 import RemoteSignerLogin from '@/components/RemoteSignerLogin';
 import { useNostr } from '@/contexts/NostrContext';
 import { safeReturnPath, waitForNostrExtension } from '@/nostr/session';
@@ -99,6 +100,7 @@ export default function Home() {
   return (
     <main className="container">
       <Longform />
+      <WriteFab />
     </main>
   );
 }

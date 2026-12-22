@@ -16,6 +16,7 @@ import { generateNip05Url, getUserIdentifier } from '@/utils/nostr';
 import { AuthGuard } from '@/components/AuthGuard';
 import { CONTACT_LIST_RELAYS } from '@/config/relays';
 import { appScrollRoot } from '@/utils/appScroll';
+import PageSkeleton from '@/components/PageSkeleton';
 import { getCachedFollows, cacheFollows } from '@/utils/storage';
 import { KIND_CONTACT_LIST, KIND_LONGFORM_ARTICLE } from '@/nostr/kinds';
 import { getTagValue, getTagValues } from '@/utils/nostrTags';
@@ -822,10 +823,7 @@ function ReaderPage() {
           {follows.length === 0 && (isLoadingFollows || isLoading || !isConnected || !isAuthenticated) ? (
             <div className={styles.container}>
               <div className={styles.content}>
-                <div className="loading-content">
-                  <div className="loading-spinner"></div>
-                  <p className="loading-text">Loading your reads...</p>
-                </div>
+                <PageSkeleton variant="feed" />
               </div>
             </div>
           ) : (

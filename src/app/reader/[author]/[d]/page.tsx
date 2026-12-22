@@ -21,6 +21,7 @@ import {
 } from '@/nostr/kinds';
 import { DEFAULT_RELAYS } from '@/config/relays';
 import { appScrollTo } from '@/utils/appScroll';
+import PageSkeleton from '@/components/PageSkeleton';
 import { extractCustomEmojis, renderCustomEmojis } from '@/utils/emoji';
 import { useHighlights, highlightTextInElement } from '@/utils/highlights';
 import { resolveNip05 } from '@/utils/nostr';
@@ -901,12 +902,7 @@ export default function BlogPost() {
   if (loading) {
     return (
       <div className={styles.container}>
-        <div className={styles.mainContent}>
-          <div className="loading-content">
-            <div className="loading-spinner"></div>
-            <p className="loading-text">Loading post...</p>
-          </div>
-        </div>
+        <PageSkeleton variant="article" />
       </div>
     );
   }

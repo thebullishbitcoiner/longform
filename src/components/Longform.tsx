@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
-import { newDraftPath } from '@/utils/drafts';
+import PageSkeleton from '@/components/PageSkeleton';
 import { useRouter } from 'next/navigation';
-import { PlusIcon, EllipsisVerticalIcon } from '@heroicons/react/24/outline';
+import { EllipsisVerticalIcon } from '@heroicons/react/24/outline';
 import { useNostr } from '@/contexts/NostrContext';
 import { KIND_DELETION, KIND_LONGFORM_ARTICLE, KIND_LONGFORM_DRAFT } from '@/nostr/kinds';
 import { nostrDebug } from '@/nostr/debug';
@@ -452,21 +452,6 @@ export default function Longform() {
     loadNostrContent();
   }, [ndk, isAuthenticated, currentUser?.pubkey]);
 
-  const handleCreateDraft = async () => {
-    if (!ndk || !isAuthenticated) {
-      toast.error('Please log in to create drafts.');
-      return;
-    }
-
-    try {
-      // A temporary local draft; the editor saves it under a stable id.
-      router.push(newDraftPath());
-    } catch (error) {
-      console.error('Longform: Error creating new draft:', error);
-      toast.error('Failed to create new draft. Please try again.');
-    }
-  };
-
   const handleDeleteDraft = async (id: string, title: string, e?: React.MouseEvent) => {
     e?.stopPropagation();
     
@@ -814,13 +799,8 @@ export default function Longform() {
 
 
 
-      {/* Global Loading Spinner */}
-      {(isLoading || isLoadingPublished) && (
-        <div className="loading-container">
-          <div className="loading-spinner"></div>
-          <p>Loading kinds {KIND_LONGFORM_ARTICLE} and {KIND_LONGFORM_DRAFT}...</p>
-        </div>
-      )}
+      {/* Drafts and published articles still loading */}
+      {(isLoading || isLoadingPublished) && <PageSkeleton variant="list" />}
 
       {/* Drafts and Published Sections - only show when loading is complete */}
       {(!isLoading && !isLoadingPublished) && (
@@ -829,9 +809,6 @@ export default function Longform() {
           <div className="content-section">
             <div className="section-header">
               <h2 className="section-title">Drafts ({drafts.length})</h2>
-              <button onClick={handleCreateDraft} className="new-draft-button" disabled={isLoading}>
-                <PlusIcon />
-              </button>
             </div>
             <div className="draft-list">
               {drafts.map((draft) => (

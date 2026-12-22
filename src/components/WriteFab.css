@@ -1,0 +1,63 @@
+.write-fab {
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right, 0px));
+  /* Above the tab bar in the installed app; clear of the home indicator elsewhere. */
+  bottom: calc(1rem + var(--tabbar-height, 0px) + env(safe-area-inset-bottom, 0px));
+  z-index: 880;
+  width: 3.5rem;
+  height: 3.5rem;
+  border: none;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #8b5cf6;
+  color: #ffffff;
+  box-shadow:
+    0 8px 24px rgba(139, 92, 246, 0.35),
+    0 4px 12px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s ease, background-color 0.2s ease, bottom 0.2s ease;
+}
+
+/* --tabbar-height already includes the safe area when the tab bar shows. */
+html.has-tabbar .write-fab {
+  bottom: calc(1rem + var(--tabbar-height));
+}
+
+/* Make room while the "update available" bar is up. */
+html:has(.update-banner) .write-fab {
+  bottom: calc(4.75rem + var(--tabbar-height, 0px) + env(safe-area-inset-bottom, 0px));
+}
+
+html.has-tabbar:has(.update-banner) .write-fab {
+  bottom: calc(4.75rem + var(--tabbar-height));
+}
+
+.write-fab:active {
+  transform: scale(0.93);
+}
+
+.write-fab:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+.write-fab-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+@media (hover: hover) {
+  .write-fab:hover {
+    background: #7c3aed;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .write-fab {
+    transition: none;
+  }
+}

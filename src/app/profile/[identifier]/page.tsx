@@ -22,6 +22,7 @@ import { hexToNote1 } from '@/utils/nostr';
 import toast from 'react-hot-toast';
 import { useBlog } from '@/contexts/BlogContext';
 import { DEFAULT_RELAYS } from '@/config/relays';
+import PageSkeleton from '@/components/PageSkeleton';
 import JsonModal from '@/components/JsonModal';
 import ConfirmModal from '@/components/ConfirmModal';
 import { useHighlights } from '@/utils/highlights';
@@ -732,12 +733,7 @@ export default function ProfilePage() {
   if (loading) {
     return (
       <div className={styles.container}>
-        <div className={styles.mainContent}>
-          <div className="loading-content">
-            <div className="loading-spinner"></div>
-            <p className="loading-text">Loading profile...</p>
-          </div>
-        </div>
+        <PageSkeleton variant="profile" />
       </div>
     );
   }

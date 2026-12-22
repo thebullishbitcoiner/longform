@@ -1,8 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { XMarkIcon, UserIcon, Bars3Icon, ChevronLeftIcon, PencilSquareIcon } from '@heroicons/react/24/outline';
-import { newDraftPath } from '@/utils/drafts';
+import { XMarkIcon, UserIcon, Bars3Icon, ChevronLeftIcon } from '@heroicons/react/24/outline';
 import { APP_VERSION } from '../config/version';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -130,17 +129,6 @@ const Header: React.FC = () => {
         </div>
         {isAuthenticated && (
           <div className="header-actions">
-          {!pathname.startsWith('/editor') && (
-            <button
-              type="button"
-              className="header-write"
-              aria-label="Write a new article"
-              onClick={() => router.push(newDraftPath())}
-            >
-              <PencilSquareIcon className="header-write-icon" aria-hidden="true" />
-              <span className="header-write-label">Write</span>
-            </button>
-          )}
           <button
             onClick={() => setIsMenuOpen(true)}
             className="menu-container"
