@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { BookOpenIcon, ChartBarIcon, HomeIcon, UserCircleIcon } from '@heroicons/react/24/outline';
@@ -34,8 +34,61 @@ function useTabBarVisible(): boolean {
   return standalone && narrow && isAuthenticated && !pathname.startsWith('/editor');
 }
 
+/**
+ * iOS (notably 26+) can paint a `bottom: 0` fixed bar above the visible
+ * screen bottom in an installed app during momentum or reverse scrolling.
+ * Pin it to the visual viewport's bottom instead, and only when the two
+ * disagree, so every other device keeps the plain CSS position.
+ */
+function useVisualViewportAnchor(ref: React.RefObject<HTMLElement | null>, active: boolean) {
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const el = ref.current;
+    if (!active || !vv || !el || !/iPhone|iPad|iPod/i.test(navigator.userAgent)) return;
+
+    let frame = 0;
+    const sync = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const visibleBottom = vv.offsetTop + vv.height;
+        const layoutBottom = document.documentElement.clientHeight;
+        // In step, or deliberately different (keyboard open, pinch zoom): plain CSS.
+        const keyboardOrZoom = vv.height < layoutBottom * 0.75 || Math.abs(vv.scale - 1) > 0.01;
+        if (!Number.isFinite(visibleBottom) || Math.abs(visibleBottom - layoutBottom) < 1 || keyboardOrZoom) {
+          el.style.top = '';
+          el.style.bottom = '';
+          return;
+        }
+        el.style.bottom = 'auto';
+        el.style.top = `${Math.round(visibleBottom - el.offsetHeight)}px`;
+      });
+    };
+
+    sync();
+    vv.addEventListener('resize', sync);
+    vv.addEventListener('scroll', sync);
+    window.addEventListener('scroll', sync, { passive: true });
+    window.addEventListener('resize', sync);
+    window.addEventListener('pageshow', sync);
+    window.addEventListener('orientationchange', sync);
+    return () => {
+      cancelAnimationFrame(frame);
+      vv.removeEventListener('resize', sync);
+      vv.removeEventListener('scroll', sync);
+      window.removeEventListener('scroll', sync);
+      window.removeEventListener('resize', sync);
+      window.removeEventListener('pageshow', sync);
+      window.removeEventListener('orientationchange', sync);
+      el.style.top = '';
+      el.style.bottom = '';
+    };
+  }, [ref, active]);
+}
+
 function TabBarInner() {
   const visible = useTabBarVisible();
+  const navRef = useRef<HTMLElement>(null);
+  useVisualViewportAnchor(navRef, visible);
   const pathname = usePathname() ?? '/';
   const { currentUser } = useNostr();
 
@@ -73,22 +126,36 @@ function TabBarInner() {
       : []),
   ];
 
+  const activeIndex = tabs.findIndex((t) => t.active);
+
   return (
-    <nav className="tabbar" aria-label="Main">
-      {tabs.map(({ href, label, active, Icon, ActiveIcon }) => {
-        const Glyph = active ? ActiveIcon : Icon;
-        return (
-          <Link
-            key={label}
-            href={href}
-            className={`tabbar-item ${active ? 'tabbar-item-active' : ''}`}
-            aria-current={active ? 'page' : undefined}
-          >
-            <Glyph className="tabbar-icon" />
-            <span className="tabbar-label">{label}</span>
-          </Link>
-        );
-      })}
+    <nav ref={navRef} className="tabbar" aria-label="Main">
+      {/* The fixed outer layer stays plain (iOS anchoring); the glass is this inner pill. */}
+      <div className="tabbar-glass">
+        <div className="tabbar-items" style={{ ['--tab-count' as string]: tabs.length }}>
+          {activeIndex >= 0 && (
+            <span
+              className="tabbar-indicator"
+              aria-hidden="true"
+              style={{ transform: `translateX(${activeIndex * 100}%)` }}
+            />
+          )}
+          {tabs.map(({ href, label, active, Icon, ActiveIcon }) => {
+            const Glyph = active ? ActiveIcon : Icon;
+            return (
+              <Link
+                key={label}
+                href={href}
+                className={`tabbar-item ${active ? 'tabbar-item-active' : ''}`}
+                aria-current={active ? 'page' : undefined}
+              >
+                <Glyph className="tabbar-icon" />
+                <span className="tabbar-label">{label}</span>
+              </Link>
+            );
+          })}
+        </div>
+      </div>
     </nav>
   );
 }

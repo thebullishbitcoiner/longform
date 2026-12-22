@@ -2,44 +2,115 @@
   --tabbar-height: 0px;
 }
 
-/* Space reserved for the bar; fixed elements add this to their bottom offset. */
+/*
+ * Floating glass tab bar (iOS 26 style). --tabbar-gap lifts the pill off the
+ * screen edge, tucking it partly into the home-indicator area like system
+ * tab bars; --tabbar-height is the whole reserved strip, which page padding,
+ * toasts and floating buttons offset by.
+ */
 html.has-tabbar {
-  --tabbar-height: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+  --tabbar-pill: 62px;
+  --tabbar-gap: max(10px, calc(env(safe-area-inset-bottom, 0px) - 12px));
+  --tabbar-height: calc(var(--tabbar-pill) + var(--tabbar-gap) + 8px);
 }
 
 html.has-tabbar body {
   padding-bottom: var(--tabbar-height);
 }
 
+/* No rubber-band overscroll of the page in the installed app: on iOS it drags
+   fixed bottom bars up with it. Pull to refresh uses its own touch handling. */
+html.has-tabbar,
+html.has-tabbar body {
+  overscroll-behavior-y: none;
+}
+
+/* Fixed, transparent strip: the element iOS anchoring moves. Touches pass through around the pill. */
 .tabbar {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
   z-index: 900;
-  display: flex;
   height: var(--tabbar-height);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  background: rgba(0, 0, 0, 0.9);
-  border-top: 1px solid #27272a;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 14px var(--tabbar-gap);
+  pointer-events: none;
+  /* Own compositing layer; the blur lives on a child, not the fixed element. */
+  transform: translateZ(0);
+}
+
+.tabbar-glass {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 440px;
+  height: var(--tabbar-pill);
+  padding: 5px;
+  border-radius: 999px;
+  /* Tinted glass: a faint top-lit sheen over a translucent dark base. */
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.03) 55%, rgba(255, 255, 255, 0.05) 100%),
+    rgba(28, 28, 32, 0.46);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05),
+    0 12px 32px rgba(0, 0, 0, 0.45),
+    0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.tabbar-items {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--tab-count, 4), minmax(0, 1fr));
+  height: 100%;
+}
+
+/* The lighter capsule behind the current tab; slides when the tab changes. */
+.tabbar-indicator {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: calc(100% / var(--tab-count, 4));
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
+  transition: transform 0.38s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .tabbar-item {
-  flex: 1;
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.125rem;
-  color: #a1a1aa;
+  gap: 1px;
+  border-radius: 999px;
+  color: rgba(228, 228, 231, 0.78);
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s ease, color 0.2s ease;
+}
+
+.tabbar-item:active {
+  transform: scale(0.92);
 }
 
 .tabbar-item-active {
-  color: #a78bfa;
+  color: #c4b5fd;
+}
+
+.tabbar-item:focus-visible {
+  outline: 2px solid #c4b5fd;
+  outline-offset: -2px;
 }
 
 .tabbar-icon {
@@ -48,6 +119,29 @@ html.has-tabbar body {
 }
 
 .tabbar-label {
-  font-size: 0.6875rem;
-  font-weight: 500;
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+/* Reduce Transparency, or no blur support: solid, legible surface. */
+@media (prefers-reduced-transparency: reduce) {
+  .tabbar-glass {
+    background: #18181b;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .tabbar-glass {
+    background: rgba(24, 24, 27, 0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tabbar-indicator,
+  .tabbar-item {
+    transition: none;
+  }
 }
