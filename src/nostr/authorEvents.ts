@@ -1,5 +1,6 @@
 import type NDK from '@nostr-dev-kit/ndk';
-import { NDKRelaySet, type NDKEvent, type NDKFilter } from '@nostr-dev-kit/ndk';
+import { NDKEvent, NDKRelaySet, type NDKFilter, type NDKRelay } from '@nostr-dev-kit/ndk';
+import type { NostrEvent } from '@nostr-dev-kit/ndk';
 import { ARTICLE_DISCOVERY_RELAYS, DEFAULT_RELAYS } from '@/config/relays';
 import { fetchWriteRelaysForAuthors } from '@/nostr/outboxFeed';
 import { canAuthTo, isAuthRequired } from '@/nostr/relayAuth';
@@ -76,7 +77,16 @@ function queryRelay(
   onStart?: (stopNow: () => void) => void
 ): Promise<RelayQueryResult> {
   return new Promise((resolve) => {
-    const events: NDKEvent[] = [];
+    // NDK hands every incoming event to every open subscription whose filter
+    // matches, whichever relay it came from. Keep only this relay's own
+    // events, so per-relay results (coverage checks) are what the relay holds.
+    // An event another relay delivered first arrives here as 'event:dup'.
+    const byId = new Map<string, NDKEvent>();
+    const target = normalizeUrl(url).toLowerCase();
+    const collect = (event: NDKEvent | NostrEvent, relay?: NDKRelay) => {
+      if (!relay || normalizeUrl(relay.url).toLowerCase() !== target || !event.id || byId.has(event.id)) return;
+      byId.set(event.id, event instanceof NDKEvent ? event : new NDKEvent(ndk, event));
+    };
     let finished = false;
     let closedReason: string | undefined;
     const finish = (status: RelayQueryResult['status']) => {
@@ -84,14 +94,15 @@ function queryRelay(
       finished = true;
       clearTimeout(timer);
       sub.stop();
-      resolve({ url, status, reason: closedReason, events });
+      resolve({ url, status, reason: closedReason, events: [...byId.values()] });
     };
     let timer = setTimeout(() => finish(closedReason ? 'closed' : 'timeout'), timeoutMs);
     const sub = ndk.subscribe(
       filters,
       { closeOnEose: true, groupable: false, relaySet: NDKRelaySet.fromRelayUrls([url], ndk) },
-      { onEvent: (event: NDKEvent) => void events.push(event), onEose: () => finish('eose') }
+      { onEvent: collect, onEose: () => finish('eose') }
     );
+    sub.on('event:dup', (event: NDKEvent | NostrEvent, relay?: NDKRelay) => collect(event, relay));
     // Relays that refuse the query send CLOSED, not EOSE. If it's our own relay
     // asking for NIP-42 auth, NDK authenticates and re-sends the query: keep
     // waiting (a little longer, signing may need a prompt) instead of giving up.
