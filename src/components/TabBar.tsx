@@ -2,11 +2,11 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useSearchParams } from 'next/navigation';
-import { BookmarkIcon, BookOpenIcon, HomeIcon, UserCircleIcon } from '@heroicons/react/24/outline';
+import { usePathname } from 'next/navigation';
+import { BookOpenIcon, ChartBarIcon, HomeIcon, UserCircleIcon } from '@heroicons/react/24/outline';
 import {
-  BookmarkIcon as BookmarkSolidIcon,
   BookOpenIcon as BookOpenSolidIcon,
+  ChartBarIcon as ChartBarSolidIcon,
   HomeIcon as HomeSolidIcon,
   UserCircleIcon as UserCircleSolidIcon,
 } from '@heroicons/react/24/solid';
@@ -37,7 +37,6 @@ function useTabBarVisible(): boolean {
 function TabBarInner() {
   const visible = useTabBarVisible();
   const pathname = usePathname() ?? '/';
-  const searchParams = useSearchParams();
   const { currentUser } = useNostr();
 
   // Lets fixed elements elsewhere (floating buttons, toasts) sit above the bar.
@@ -51,8 +50,6 @@ function TabBarInner() {
   const profilePath = currentUser
     ? `/profile/${encodeURIComponent(currentUser.nip05 || currentUser.npub)}`
     : null;
-  const onReader = pathname === '/reader';
-  const savedActive = onReader && searchParams.get('filter') === 'saved';
   const profileActive =
     !!currentUser &&
     pathname.startsWith('/profile/') &&
@@ -66,11 +63,11 @@ function TabBarInner() {
       href: '/reader',
       label: 'Reads',
       // Articles opened from Reads count as Reads.
-      active: (onReader && !savedActive) || pathname.startsWith('/reader/'),
+      active: pathname === '/reader' || pathname.startsWith('/reader/'),
       Icon: BookOpenIcon,
       ActiveIcon: BookOpenSolidIcon,
     },
-    { href: '/reader?filter=saved', label: 'Saved', active: savedActive, Icon: BookmarkIcon, ActiveIcon: BookmarkSolidIcon },
+    { href: '/dashboard', label: 'Dashboard', active: pathname === '/dashboard', Icon: ChartBarIcon, ActiveIcon: ChartBarSolidIcon },
     ...(profilePath
       ? [{ href: profilePath, label: 'Profile', active: profileActive, Icon: UserCircleIcon, ActiveIcon: UserCircleSolidIcon }]
       : []),
@@ -98,7 +95,7 @@ function TabBarInner() {
 
 /**
  * Bottom tab bar for the installed app on phones: one tap between Home, Reads,
- * Saved and Profile instead of opening the menu.
+ * Dashboard and Profile instead of opening the menu.
  */
 export default function TabBar() {
   return (

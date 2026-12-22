@@ -16,8 +16,17 @@ import { canAuthTo, isAuthRequired } from '@/nostr/relayAuth';
 const PER_RELAY_TIMEOUT_MS = 5000;
 const AUTH_WAIT_MS = 15000;
 
-/** Relays to ask for one author: their NIP-65 write relays, ours, and article archives. */
-export async function relaysForAuthor(ndk: NDK, pubkey: string): Promise<string[]> {
+const normalizeUrl = (u: string) => u.trim().replace(/\/+$/, '');
+
+/**
+ * Relays to ask for one author: their NIP-65 write relays, ours, and article
+ * archives. `writeRelays` is the author's own subset, where their events are
+ * authoritative.
+ */
+export async function relaysForAuthorDetailed(
+  ndk: NDK,
+  pubkey: string
+): Promise<{ relays: string[]; writeRelays: string[] }> {
   let writeRelays: string[] = [];
   try {
     writeRelays = (await fetchWriteRelaysForAuthors(ndk, [pubkey])).get(pubkey) ?? [];
@@ -25,10 +34,16 @@ export async function relaysForAuthor(ndk: NDK, pubkey: string): Promise<string[
     /* fall back to the other sets */
   }
   const connected = ndk.pool.connectedRelays().map((r) => r.url);
-  const normalize = (u: string) => u.trim().replace(/\/+$/, '');
-  return [...new Set([...writeRelays, ...connected, ...DEFAULT_RELAYS, ...ARTICLE_DISCOVERY_RELAYS].map(normalize))].filter(
-    (u) => u.startsWith('wss://')
-  );
+  const relays = [
+    ...new Set([...writeRelays, ...connected, ...DEFAULT_RELAYS, ...ARTICLE_DISCOVERY_RELAYS].map(normalizeUrl)),
+  ].filter((u) => u.startsWith('wss://'));
+  const own = new Set(writeRelays.map(normalizeUrl));
+  return { relays, writeRelays: relays.filter((u) => own.has(u)) };
+}
+
+/** Relays to ask for one author: their NIP-65 write relays, ours, and article archives. */
+export async function relaysForAuthor(ndk: NDK, pubkey: string): Promise<string[]> {
+  return (await relaysForAuthorDetailed(ndk, pubkey)).relays;
 }
 
 export type RelayQueryResult = {
@@ -39,8 +54,27 @@ export type RelayQueryResult = {
   events: NDKEvent[];
 };
 
-/** Query a single relay, resolving by EOSE, CLOSED (e.g. auth required) or the timeout. */
-function queryRelay(ndk: NDK, url: string, filters: NDKFilter[], timeoutMs: number): Promise<RelayQueryResult> {
+/**
+ * Stop waiting for stragglers: once every `required` relay has finished and
+ * `ratio` of all relays have, the rest get `graceMs` more and are then cut
+ * off (reported as 'timeout'). One unreachable relay then no longer holds a
+ * page for the whole timeout.
+ */
+export type SettleOptions = { required: string[]; ratio: number; graceMs: number };
+
+export type QueryOptions = { timeoutMs?: number; settle?: SettleOptions };
+
+const toOptions = (o: number | QueryOptions | undefined): QueryOptions =>
+  typeof o === 'number' ? { timeoutMs: o } : (o ?? {});
+
+/** Query a single relay, resolving by EOSE, CLOSED (e.g. auth required), the timeout, or `stopNow`. */
+function queryRelay(
+  ndk: NDK,
+  url: string,
+  filters: NDKFilter[],
+  timeoutMs: number,
+  onStart?: (stopNow: () => void) => void
+): Promise<RelayQueryResult> {
   return new Promise((resolve) => {
     const events: NDKEvent[] = [];
     let finished = false;
@@ -70,18 +104,45 @@ function queryRelay(ndk: NDK, url: string, filters: NDKFilter[], timeoutMs: numb
       }
       finish('closed');
     });
+    onStart?.(() => finish(closedReason ? 'closed' : 'timeout'));
   });
 }
 
 /** Ask every relay separately; one result per relay. */
-export function queryEachRelay(
+export async function queryEachRelay(
   ndk: NDK,
   filters: NDKFilter | NDKFilter[],
   relayUrls: string[],
-  timeoutMs: number = PER_RELAY_TIMEOUT_MS
+  options?: number | QueryOptions
 ): Promise<RelayQueryResult[]> {
+  const { timeoutMs = PER_RELAY_TIMEOUT_MS, settle } = toOptions(options);
   const list = Array.isArray(filters) ? filters : [filters];
-  return Promise.all(relayUrls.map((url) => queryRelay(ndk, url, list, timeoutMs)));
+  if (!settle) return Promise.all(relayUrls.map((url) => queryRelay(ndk, url, list, timeoutMs)));
+
+  const required = new Set(settle.required.map(normalizeUrl).filter((u) => relayUrls.includes(u)));
+  const quorum = Math.ceil(relayUrls.length * settle.ratio);
+  const stops = new Map<string, () => void>();
+  const finished = new Set<string>();
+  let graceTimer: ReturnType<typeof setTimeout> | undefined;
+  const check = () => {
+    if (graceTimer || finished.size < quorum || [...required].some((u) => !finished.has(u))) return;
+    graceTimer = setTimeout(() => {
+      for (const [url, stop] of stops) if (!finished.has(url)) stop();
+    }, settle.graceMs);
+  };
+  try {
+    return await Promise.all(
+      relayUrls.map((url) =>
+        queryRelay(ndk, url, list, timeoutMs, (stop) => stops.set(url, stop)).then((result) => {
+          finished.add(url);
+          check();
+          return result;
+        })
+      )
+    );
+  } finally {
+    clearTimeout(graceTimer);
+  }
 }
 
 /** Ask every relay separately and merge, keeping the newest version of replaceable events. */
@@ -89,9 +150,9 @@ export async function fetchFromEachRelay(
   ndk: NDK,
   filters: NDKFilter | NDKFilter[],
   relayUrls: string[],
-  timeoutMs: number = PER_RELAY_TIMEOUT_MS
+  options?: number | QueryOptions
 ): Promise<NDKEvent[]> {
-  const perRelay = await queryEachRelay(ndk, filters, relayUrls, timeoutMs);
+  const perRelay = await queryEachRelay(ndk, filters, relayUrls, options);
   const merged = new Map<string, NDKEvent>();
   for (const { events } of perRelay) {
     for (const event of events) {

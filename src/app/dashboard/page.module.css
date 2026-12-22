@@ -40,10 +40,6 @@
   transition: all 0.2s ease;
 }
 
-.stat-card:hover {
-  border-color: #3f3f46;
-  transform: translateY(-2px);
-}
 
 .stat-icon {
   background: #27272a;
@@ -115,10 +111,6 @@
   transition: all 0.2s ease;
 }
 
-.article-card:hover {
-  border-color: #3f3f46;
-  background: #0a0a0a;
-}
 
 .article-header {
   display: flex;
@@ -199,11 +191,6 @@
   white-space: nowrap;
 }
 
-.hashtag-tag:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3);
-  background: linear-gradient(135deg, #a855f7, #c084fc);
-}
 
 .no-hashtags {
   text-align: center;
@@ -371,4 +358,56 @@
   font-size: 1.5rem;
   font-weight: 700;
   color: #8b5cf6;
+}
+.dashboard-status {
+  font-size: 0.8125rem;
+  color: #71717a;
+  margin: 0.5rem 0 0 0;
+  min-height: 1.25rem;
+}
+
+.stat-pending {
+  display: inline-block;
+  width: 2.5rem;
+  height: 1em;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #27272a 0%, #3f3f46 50%, #27272a 100%);
+  background-size: 200% 100%;
+  animation: statPendingShimmer 1.4s ease infinite;
+  vertical-align: middle;
+}
+
+@keyframes statPendingShimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stat-pending {
+    animation: none;
+  }
+}
+
+a.article-card {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .stat-card:hover {
+    border-color: #3f3f46;
+    transform: translateY(-2px);
+  }
+
+  .article-card:hover {
+    border-color: #3f3f46;
+    background: #0a0a0a;
+  }
+
+  .hashtag-tag:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3);
+    background: linear-gradient(135deg, #a855f7, #c084fc);
+  }
 }

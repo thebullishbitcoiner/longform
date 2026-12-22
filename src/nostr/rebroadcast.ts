@@ -34,7 +34,7 @@ export type CoverageReport = {
 const addressOf = (event: NDKEvent) => event.tagId();
 
 /** Article versions the user deleted (NIP-09): by event id, or by address up to the deletion time. */
-function isDeleted(event: NDKEvent, deletions: NDKEvent[]): boolean {
+export function isDeleted(event: NDKEvent, deletions: NDKEvent[]): boolean {
   return deletions.some((deletion) =>
     deletion.tags.some(
       (t) =>
