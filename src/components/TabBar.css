@@ -14,18 +14,31 @@ html.has-tabbar {
   --tabbar-height: calc(var(--tabbar-pill) + var(--tabbar-gap) + 8px);
 }
 
+/*
+ * App frame. iOS drags fixed bottom bars along with document scrolling in
+ * installed apps, so while the tab bar shows the document doesn't scroll:
+ * #app-scroll (header and page) is a fixed frame that scrolls inside.
+ * Elsewhere .app-scroll is a plain block and the document scrolls as usual.
+ */
+html.has-tabbar,
 html.has-tabbar body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+html.has-tabbar .app-scroll {
+  position: fixed;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  /* Room for the last content to scroll clear of the bar. */
   padding-bottom: var(--tabbar-height);
 }
 
-/* No rubber-band overscroll of the page in the installed app: on iOS it drags
-   fixed bottom bars up with it. Pull to refresh uses its own touch handling. */
-html.has-tabbar,
-html.has-tabbar body {
-  overscroll-behavior-y: none;
-}
-
-/* Fixed, transparent strip: the element iOS anchoring moves. Touches pass through around the pill. */
+/* Fixed, transparent strip; touches pass through around the pill. */
 .tabbar {
   position: fixed;
   left: 0;

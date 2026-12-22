@@ -15,6 +15,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { generateNip05Url, getUserIdentifier } from '@/utils/nostr';
 import { AuthGuard } from '@/components/AuthGuard';
 import { CONTACT_LIST_RELAYS } from '@/config/relays';
+import { appScrollRoot } from '@/utils/appScroll';
 import { getCachedFollows, cacheFollows } from '@/utils/storage';
 import { KIND_CONTACT_LIST, KIND_LONGFORM_ARTICLE } from '@/nostr/kinds';
 import { getTagValue, getTagValues } from '@/utils/nostrTags';
@@ -422,7 +423,7 @@ function ReaderPage() {
           return Math.min(prev + PAGE_SIZE, totalAvailableCount);
         });
       },
-      { root: null, rootMargin: '320px 0px', threshold: 0 }
+      { root: appScrollRoot(), rootMargin: '320px 0px', threshold: 0 }
     );
 
     observer.observe(node);

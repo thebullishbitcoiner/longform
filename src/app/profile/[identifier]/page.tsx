@@ -145,13 +145,12 @@ export default function ProfilePage() {
     };
 
     document.addEventListener('click', handleClickOutside);
-    document.addEventListener('scroll', handleScroll, { passive: true });
-    window.addEventListener('scroll', handleScroll, { passive: true });
+    // Capture: scrolling inside the app's scroll area doesn't bubble to the document.
+    document.addEventListener('scroll', handleScroll, { passive: true, capture: true });
     
     return () => {
       document.removeEventListener('click', handleClickOutside);
-      document.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('scroll', handleScroll);
+      document.removeEventListener('scroll', handleScroll, { capture: true });
     };
   }, [contextMenu.visible]);
 

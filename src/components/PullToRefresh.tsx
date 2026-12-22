@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowPathIcon } from '@heroicons/react/24/outline';
 import { useStandalone } from '@/hooks/useStandalone';
 import { useAppRefresh } from '@/contexts/AppRefreshContext';
+import { appScrollTop } from '@/utils/appScroll';
 import './PullToRefresh.css';
 
 /** How far (px, after resistance) the page must be pulled to trigger a refresh. */
@@ -50,7 +51,7 @@ export default function PullToRefresh() {
       if (refreshing || e.touches.length !== 1) return;
       // A modal has locked page scrolling: don't refresh from inside it.
       if (document.body.style.overflow === 'hidden' || document.documentElement.style.overflow === 'hidden') return;
-      if (window.scrollY > 0 || insideScrolledElement(e.target)) return;
+      if (appScrollTop() > 0 || insideScrolledElement(e.target)) return;
       const t = e.touches[0];
       gesture.current = { startX: t.clientX, startY: t.clientY, active: false, decided: false };
     };
@@ -65,13 +66,13 @@ export default function PullToRefresh() {
         if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
         g.decided = true;
         // Only a mostly-vertical downward pull from the top counts.
-        g.active = dy > 0 && Math.abs(dy) > Math.abs(dx) * 1.5 && window.scrollY <= 0;
+        g.active = dy > 0 && Math.abs(dy) > Math.abs(dx) * 1.5 && appScrollTop() <= 0;
         if (!g.active) {
           gesture.current = null;
           return;
         }
       }
-      if (window.scrollY > 0) {
+      if (appScrollTop() > 0) {
         gesture.current = null;
         setPullBoth(0);
         return;

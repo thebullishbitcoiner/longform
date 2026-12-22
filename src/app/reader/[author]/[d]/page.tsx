@@ -20,6 +20,7 @@ import {
   longformArticleCoordinate,
 } from '@/nostr/kinds';
 import { DEFAULT_RELAYS } from '@/config/relays';
+import { appScrollTo } from '@/utils/appScroll';
 import { extractCustomEmojis, renderCustomEmojis } from '@/utils/emoji';
 import { useHighlights, highlightTextInElement } from '@/utils/highlights';
 import { resolveNip05 } from '@/utils/nostr';
@@ -1015,7 +1016,7 @@ export default function BlogPost() {
         <div className={styles.backToTopContainer}>
           <button 
             className={styles.backToTopButton}
-            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            onClick={() => appScrollTo({ top: 0, behavior: 'smooth' })}
             aria-label="Back to top"
           >
             <ArrowUpIcon className={styles.backToTopIcon} />

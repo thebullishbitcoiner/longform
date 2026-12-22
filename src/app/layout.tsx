@@ -9,6 +9,7 @@ import { GlobalErrorHandler } from "@/components/GlobalErrorHandler";
 import PullToRefresh from "@/components/PullToRefresh";
 import TabBar from "@/components/TabBar";
 import UpdateBanner from "@/components/UpdateBanner";
+import AppScroll from "@/components/AppScroll";
 import { AppRefreshProvider, RefreshBoundary } from "@/contexts/AppRefreshContext";
 import "./globals.css";
 
@@ -59,8 +60,10 @@ export default function RootLayout({
               <AppRefreshProvider>
               <GlobalErrorHandler />
               <PullToRefresh />
-              <Header />
-              <RefreshBoundary>{children}</RefreshBoundary>
+              <AppScroll>
+                <Header />
+                <RefreshBoundary>{children}</RefreshBoundary>
+              </AppScroll>
               <TabBar />
               <UpdateBanner />
               <Toaster
