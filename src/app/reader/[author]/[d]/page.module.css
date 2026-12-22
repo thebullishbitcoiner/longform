@@ -5,21 +5,10 @@
 }
 
 .mainContent {
-  max-width: 56rem;
+  /* A reading column: with the body's 2rem side padding, lines run about 65-75 characters. */
+  max-width: 46rem;
   margin: 0 auto;
   padding: 2rem 1rem;
-}
-
-@media (min-width: 1024px) {
-  .mainContent {
-    max-width: 68rem;
-  }
-}
-
-@media (min-width: 1440px) {
-  .mainContent {
-    max-width: 72rem;
-  }
 }
 
 @media (max-width: 640px) {
@@ -34,13 +23,14 @@
 
   .summary {
     padding: 1.5rem 0;
-    font-size: 0.875rem !important;
+    font-size: 1rem !important;
   }
 
+  /* 17px body text on phones, the iOS reading default. */
   .postContent {
     padding: 1.5rem 0;
-    font-size: 0.875rem !important;
-    line-height: 1.6;
+    font-size: 1.0625rem !important;
+    line-height: 1.7;
   }
 
   .endEngagement {
@@ -1041,7 +1031,7 @@
 
 /* Loading indicators for background operations */
 .loadingIndicator {
-  color: rgb(113 113 122);
+  color: #8e8e96;
   font-size: 0.75rem;
   font-style: italic;
 }

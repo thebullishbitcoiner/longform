@@ -67,7 +67,7 @@
   height: 14px;
   font-size: 10px;
   line-height: 14px;
-  color: #71717a;
+  color: #8e8e96;
   white-space: nowrap;
   width: 12px;
   overflow: visible;
@@ -86,7 +86,7 @@
   height: 12px;
   font-size: 9px;
   line-height: 12px;
-  color: #71717a;
+  color: #8e8e96;
   width: 22px;
 }
 
@@ -154,7 +154,7 @@
 }
 
 .hint {
-  color: #71717a;
+  color: #8e8e96;
 }
 
 .detailArticle a {
@@ -173,7 +173,7 @@
   align-items: center;
   gap: 4px;
   font-size: 0.75rem;
-  color: #71717a;
+  color: #8e8e96;
 }
 
 .legendCell {

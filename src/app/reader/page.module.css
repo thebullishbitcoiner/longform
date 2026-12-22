@@ -34,7 +34,8 @@
   backdrop-filter: blur(10px);
   border-bottom: 1px solid rgb(39 39 42);
   position: sticky;
-  top: 0;
+  /* Below the pinned header in the installed app; 0 elsewhere. */
+  top: var(--sticky-top, 0px);
   z-index: 10;
 }
 
@@ -204,7 +205,7 @@
 
 .loadMoreHint {
   font-size: 0.8125rem;
-  color: rgb(113 113 122);
+  color: #8e8e96;
   margin: 0.5rem 0 0;
 }
 
@@ -325,7 +326,7 @@
 }
 
 .postCard.read .postCardSummary {
-  color: rgb(113 113 122);
+  color: #8e8e96;
 }
 
 .postCard.read .postCardDate {
@@ -356,7 +357,7 @@
   background: transparent;
   border: none;
   border-radius: 0.375rem;
-  color: rgb(113 113 122);
+  color: #8e8e96;
   cursor: pointer;
   transition: color 0.2s ease, background-color 0.2s ease;
   z-index: 3;

@@ -112,12 +112,12 @@
 
 .last-modified-date {
   font-size: 0.875rem;
-  color: #6b7280;
+  color: #8e8e96;
 }
 
 .published-date-info {
   font-size: 0.875rem;
-  color: #6b7280;
+  color: #8e8e96;
 }
 
 .delete-button, .view-button {
@@ -697,7 +697,7 @@
 }
 
 .clear-errors-button {
-  background-color: #6b7280;
+  background-color: #8e8e96;
   color: white;
   border: none;
   border-radius: 0.25rem;
@@ -776,7 +776,7 @@
 }
 
 .error-message {
-  color: #6b7280;
+  color: #8e8e96;
   margin: 0 0 1rem 0;
   font-size: 0.875rem;
 }

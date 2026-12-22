@@ -464,7 +464,7 @@
 .preview-card-date {
   display: block;
   font-size: 0.8rem;
-  color: rgb(113 113 122);
+  color: #8e8e96;
 }
 
 @media (max-width: 640px) {

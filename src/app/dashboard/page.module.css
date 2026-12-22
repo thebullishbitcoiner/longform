@@ -129,7 +129,7 @@
 
 .article-date {
   font-size: 0.875rem;
-  color: #71717a;
+  color: #8e8e96;
   margin-left: 1rem;
   white-space: nowrap;
 }
@@ -157,7 +157,7 @@
 .no-articles {
   text-align: center;
   padding: 3rem 1rem;
-  color: #71717a;
+  color: #8e8e96;
 }
 
 .hashtags-section {
@@ -195,7 +195,7 @@
 .no-hashtags {
   text-align: center;
   padding: 3rem 1rem;
-  color: #71717a;
+  color: #8e8e96;
 }
 
 .dashboard-loading {
@@ -224,7 +224,7 @@
 .dashboard-error {
   text-align: center;
   padding: 3rem 1rem;
-  color: #6b7280;
+  color: #8e8e96;
 }
 
 .welcome-section {
@@ -361,7 +361,7 @@
 }
 .dashboard-status {
   font-size: 0.8125rem;
-  color: #71717a;
+  color: #8e8e96;
   margin: 0.5rem 0 0 0;
   min-height: 1.25rem;
 }
@@ -451,7 +451,7 @@ a.article-card {
 
 .range-description {
   font-size: 0.8125rem;
-  color: #71717a;
+  color: #8e8e96;
 }
 
 @media (hover: hover) {

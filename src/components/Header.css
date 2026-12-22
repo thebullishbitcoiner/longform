@@ -1,15 +1,54 @@
+:root {
+  /* Bar height; things that stick below the header in the installed app offset by it. */
+  --app-header-h: 52px;
+}
+
 .header {
   width: 100%;
-  padding: 0.5rem;
+  height: var(--app-header-h);
+  padding: 0 0.5rem;
   background: linear-gradient(to right, #000, #111);
   position: relative;
 }
 
 .header-container {
   margin: 0 auto;
+  height: 100%;
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+
+/*
+ * Installed app: the header stays pinned as a glass bar over the scrolling
+ * page. The blur is on a background layer, not the header, so the
+ * full-screen menu inside it stays positioned against the screen.
+ */
+html.has-tabbar .header {
+  position: sticky;
+  top: 0;
+  z-index: 800;
+  isolation: isolate;
+  background: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+html.has-tabbar .header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html.has-tabbar .header::before {
+    background: #000;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 
 .header-start {
@@ -43,14 +82,32 @@
 }
 
 .header-title {
-  font-size: 1.5rem;
+  font-size: 1.25rem;
   font-weight: 700;
+  letter-spacing: -0.01em;
   color: white;
   display: flex;
   align-items: center;
   gap: 0.3rem;
   padding: 0.5rem;
   text-decoration: none;
+}
+
+/* Name of the current page, next to the back button (iOS-style bar title). */
+.header-page-title {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: white;
+  padding: 0.5rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 640px) {
+  .header-title {
+    font-size: 1.125rem;
+  }
 }
 
 .header-actions {
@@ -188,7 +245,7 @@
 
 .menu-version {
   font-size: 0.75rem;
-  color: #6b7280;
+  color: #8e8e96;
   margin-top: 0.5rem;
   text-align: right;
   width: 100%;

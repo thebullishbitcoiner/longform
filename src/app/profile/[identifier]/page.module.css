@@ -473,7 +473,7 @@
   display: block;
   margin: 0;
   font-size: 0.8rem;
-  color: rgb(113 113 122);
+  color: #8e8e96;
 }
 
 /* Loading placeholders */
@@ -604,9 +604,9 @@
 .tabsHeader {
   display: flex;
   border-bottom: 1px solid rgb(39 39 42);
-  /* Pinned while scrolling the posts / highlights list */
+  /* Pinned while scrolling the posts / highlights list, below the pinned header in the installed app */
   position: sticky;
-  top: 0;
+  top: var(--sticky-top, 0px);
   z-index: 20;
   background-color: rgba(0, 0, 0, 0.85) !important;
   backdrop-filter: blur(10px);

@@ -12,6 +12,8 @@ html.has-tabbar {
   --tabbar-pill: 62px;
   --tabbar-gap: max(10px, calc(env(safe-area-inset-bottom, 0px) - 12px));
   --tabbar-height: calc(var(--tabbar-pill) + var(--tabbar-gap) + 8px);
+  /* The header is pinned in the installed app: sticky bars sit below it. */
+  --sticky-top: var(--app-header-h, 52px);
 }
 
 /*

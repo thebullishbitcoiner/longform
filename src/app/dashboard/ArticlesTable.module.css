@@ -25,13 +25,13 @@
 
 .note {
   font-size: 0.8125rem;
-  color: #71717a;
+  color: #8e8e96;
   margin: 0;
 }
 
 .empty {
   font-size: 0.875rem;
-  color: #71717a;
+  color: #8e8e96;
   text-align: center;
   padding: 1.5rem 1.25rem;
   margin: 0;
@@ -109,7 +109,7 @@
 
 .meta {
   display: block;
-  color: #71717a;
+  color: #8e8e96;
   font-size: 0.75rem;
   font-weight: 400;
   margin-top: 0.125rem;
@@ -132,7 +132,7 @@
   font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #71717a;
+  color: #8e8e96;
   cursor: pointer;
 }
 

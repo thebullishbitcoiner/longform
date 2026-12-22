@@ -12,6 +12,18 @@ import './Header.css';
 /** Pages reached from the menu: no back button there. */
 const TOP_LEVEL = new Set(['/', '/reader']);
 
+/** Name shown in the header on pages below the top level (with a back button). */
+function pageTitle(pathname: string): string {
+  if (pathname.startsWith('/dashboard/article/')) return 'Article stats';
+  if (pathname.startsWith('/dashboard')) return 'Dashboard';
+  if (pathname.startsWith('/reader/')) return 'Reads';
+  if (pathname.startsWith('/profile/')) return 'Profile';
+  if (pathname.startsWith('/settings')) return 'Settings';
+  if (pathname.startsWith('/support')) return 'Support';
+  if (pathname.startsWith('/editor')) return 'Editor';
+  return '';
+}
+
 /** Where "back" goes when there's no in-app page to return to (deep link, fresh launch). */
 function parentPath(pathname: string): string {
   if (pathname.startsWith('/reader/') || pathname.startsWith('/profile/')) return '/reader';
@@ -70,6 +82,7 @@ const Header: React.FC = () => {
   }, [pathname]);
 
   const showBack = mounted && !TOP_LEVEL.has(pathname);
+  const title = pageTitle(pathname);
 
   const handleBack = () => {
     if (canGoBackInApp()) {
@@ -105,9 +118,14 @@ const Header: React.FC = () => {
               <ChevronLeftIcon className="header-back-icon" />
             </button>
           )}
-          <Link href="/" className="header-title">
-            Longform._
-          </Link>
+          {/* Top-level pages carry the wordmark; pages below them name themselves. */}
+          {showBack && title ? (
+            <span className="header-page-title">{title}</span>
+          ) : (
+            <Link href="/" className="header-title">
+              Longform._
+            </Link>
+          )}
         </div>
         {isAuthenticated && (
           <button

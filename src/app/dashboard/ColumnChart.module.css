@@ -66,7 +66,7 @@
 
 .loadingNote {
   font-size: 0.875rem;
-  color: #71717a;
+  color: #8e8e96;
   margin: 0;
 }
 
@@ -82,7 +82,7 @@
 }
 
 .tick {
-  fill: #71717a;
+  fill: #8e8e96;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
@@ -147,7 +147,7 @@
 
 .empty {
   font-size: 0.8125rem;
-  color: #71717a;
+  color: #8e8e96;
   margin: 0.5rem 0 0;
   text-align: center;
 }
@@ -189,7 +189,7 @@
 }
 
 .tableView thead th {
-  color: #71717a;
+  color: #8e8e96;
   font-weight: 500;
   position: sticky;
   top: 0;
