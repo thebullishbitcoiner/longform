@@ -45,6 +45,7 @@ import { useRepost } from './useRepost';
 import { useZap } from './useZap';
 import ZapModal from './ZapModal';
 import ReaderSettings from './ReaderSettings';
+import ReadingProgress from './ReadingProgress';
 import { literata } from './readerFont';
 import { READER_SIZES_PHONE, READER_SIZES_WIDE, useReaderPrefs } from '@/hooks/useReaderPrefs';
 import ConfirmModal from '@/components/ConfirmModal';
@@ -971,6 +972,7 @@ export default function BlogPost() {
         } as React.CSSProperties
       }
     >
+      <ReadingProgress targetRef={postContentRef} />
       <div className={styles.mainContent}>
         <article className={styles.post}>
           <ArticleHeader

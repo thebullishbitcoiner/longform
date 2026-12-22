@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
+import { newDraftPath } from '@/utils/drafts';
 import { useRouter } from 'next/navigation';
 import { PlusIcon, EllipsisVerticalIcon } from '@heroicons/react/24/outline';
 import { useNostr } from '@/contexts/NostrContext';
@@ -458,11 +459,8 @@ export default function Longform() {
     }
 
     try {
-      // Create a temporary local draft with a unique ID
-      const tempId = `temp_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-      
-      // Navigate to the editor with the temporary ID
-      router.push(`/editor/${tempId}`);
+      // A temporary local draft; the editor saves it under a stable id.
+      router.push(newDraftPath());
     } catch (error) {
       console.error('Longform: Error creating new draft:', error);
       toast.error('Failed to create new draft. Please try again.');

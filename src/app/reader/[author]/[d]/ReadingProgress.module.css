@@ -1,0 +1,33 @@
+.track {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 850;
+  height: 3px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+/* Installed app: along the bottom edge of the pinned header. */
+:global(html.has-tabbar) .track {
+  top: calc(var(--app-header-h, 52px) - 2px);
+}
+
+.visible {
+  opacity: 1;
+}
+
+.fill {
+  height: 100%;
+  background: #a78bfa;
+  transform-origin: left center;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fill {
+    transition: transform 0.08s linear;
+  }
+}
