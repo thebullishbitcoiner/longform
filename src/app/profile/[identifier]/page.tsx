@@ -10,6 +10,7 @@ import { fetchAuthorEvents, relaysForAuthor } from '@/nostr/authorEvents';
 import { rebroadcast, userWriteRelays } from '@/nostr/rebroadcast';
 import RelayCoverage from '@/components/RelayCoverage';
 import { readingMinutes } from '@/utils/readingTime';
+import { loadProfileView, saveProfileView, type ProfileView } from '@/utils/profileViewCache';
 import { fetchEventsBounded, fetchEventBounded } from '@/utils/ndkFetch';
 import NDK, { NDKEvent } from '@nostr-dev-kit/ndk';
 import Link from 'next/link';
@@ -579,6 +580,37 @@ export default function ProfilePage() {
 
   // Resolve identifier and fetch profile
   useEffect(() => {
+    let cancelled = false;
+
+    const applyCachedPosts = (pubkey: string): boolean => {
+      const cachedPosts = getCachedPosts(pubkey);
+      if (!cachedPosts || cachedPosts.length === 0) return false;
+      nostrDebug(`Profile: Using cached posts (${cachedPosts.length} items)`);
+      setPosts(
+        cachedPosts
+          .map((post) => ({
+            id: post.id,
+            title: post.title,
+            summary: post.summary,
+            published_at: post.published_at,
+            image: post.image,
+            tags: post.tags,
+            dTag: post.dTag,
+            readingMinutes: readingMinutes(post.eventData?.content),
+            event: undefined, // Don't create synthetic events for cached posts
+          }))
+          .sort((a, b) => b.published_at - a.published_at)
+      );
+      return true;
+    };
+
+    const applyView = (view: ProfileView) => {
+      setProfile(view.profile);
+      setIsProfilePro(view.isPro);
+      setIsProfileLegend(view.isLegend);
+      setProfileBackground(view.background);
+    };
+
     const loadProfile = async () => {
       if (!params.identifier) {
         setError('No identifier provided');
@@ -591,34 +623,40 @@ export default function ProfilePage() {
         return; // Wait for NDK to be available
       }
 
-      // Reset states when loading a new profile
-      setLoading(true);
+      const identifier = decodeURIComponent(params.identifier as string);
+      nostrDebug('Profile: loading', identifier);
+
+      // Stale-while-revalidate: show the last view of this profile immediately,
+      // then refresh it in the background. Without this every visit waited on
+      // NIP-05 resolution, the profile fetch and the PRO/Legend checks in turn.
+      const cachedView = loadProfileView(identifier);
       setError(null);
-      setIsProfilePro(false);
-      setIsProfileLegend(false);
-      setPosts([]);
+      // Never carry over another profile's highlights or posts.
       setHighlights([]);
       setHighlightsLoaded(false);
+      if (cachedView) {
+        applyView(cachedView);
+        const hadPosts = applyCachedPosts(cachedView.profile.pubkey);
+        if (!hadPosts) setPosts([]);
+        setPostsLoading(!hadPosts);
+        setLoading(false);
+      } else {
+        setLoading(true);
+        setIsProfilePro(false);
+        setIsProfileLegend(false);
+        setProfileBackground(null);
+        setPosts([]);
+      }
 
       try {
-        const identifier = decodeURIComponent(params.identifier as string);
-        nostrDebug('🔍 DEBUG: Loading profile for identifier:', identifier);
-
-        // Resolve the identifier to a pubkey
-        const pubkey = await resolveNip05(ndkToUse, identifier);
-        
+        const pubkey = cachedView?.profile.pubkey ?? (await resolveNip05(ndkToUse, identifier));
+        if (cancelled) return;
         if (!pubkey) {
           setError('Could not resolve user identifier');
           setLoading(false);
           return;
         }
 
-        nostrDebug('🔍 DEBUG: Resolved pubkey:', pubkey);
-
-        // Fetch user profile
-        const user = ndkToUse.getUser({ pubkey });
-        const userProfile = await user.fetchProfile();
-        
         const npub = hexToNpub(pubkey);
         if (!npub) {
           setError('Invalid public key');
@@ -626,106 +664,70 @@ export default function ProfilePage() {
           return;
         }
 
-        const profileData: UserProfile = {
-          pubkey,
-          npub,
-          name: userProfile?.name,
-          displayName: userProfile?.displayName,
-          picture: userProfile?.image,
-          banner: userProfile?.banner,
-          about: userProfile?.bio,
-          nip05: userProfile?.nip05,
+        // Profile metadata, PRO and Legend status, and the custom background
+        // are independent: fetch them in parallel.
+        const [userProfile, isPro, isLegend, background] = await Promise.all([
+          ndkToUse.getUser({ pubkey }).fetchProfile().catch(() => null),
+          checkProStatus(npub)
+            .then((status) => status.isPro)
+            .catch((error) => {
+              console.error('Error checking PRO status:', error);
+              return false;
+            }),
+          checkLegendStatus(npub).catch((error) => {
+            console.error('Error checking Legend status:', error);
+            return false;
+          }),
+          loadProfileBackground(ndkToUse, pubkey).catch(() => null),
+        ]);
+        if (cancelled) return;
+
+        const fresh: ProfileView = {
+          profile: {
+            pubkey,
+            npub,
+            name: userProfile?.name ?? cachedView?.profile.name,
+            displayName: userProfile?.displayName ?? cachedView?.profile.displayName,
+            picture: userProfile?.image ?? cachedView?.profile.picture,
+            banner: userProfile?.banner ?? cachedView?.profile.banner,
+            about: userProfile?.bio ?? cachedView?.profile.about,
+            nip05: userProfile?.nip05 ?? cachedView?.profile.nip05,
+          },
+          isPro,
+          isLegend,
+          // Customizations are a PRO/Legend feature.
+          background: isPro || isLegend ? background ?? null : null,
         };
+        applyView(fresh);
+        saveProfileView(identifier, fresh);
 
-        setProfile(profileData);
+        // First visit: show the profile now; posts fill in behind placeholder cards.
+        if (!cachedView) {
+          setLoading(false);
+          setPostsLoading(!applyCachedPosts(pubkey));
+        }
 
-        // Check PRO status for this profile (using the profile's npub)
-        let isPro = false;
         try {
-          nostrDebug('🔍 DEBUG: Checking PRO status for npub:', npub);
-          const proStatus = await checkProStatus(npub);
-          nostrDebug('🔍 DEBUG: PRO status result:', proStatus);
-          isPro = proStatus.isPro;
-          setIsProfilePro(isPro);
+          // Refresh posts (shown from cache meanwhile, if there were any).
+          await fetchAndCachePosts(ndkToUse, pubkey);
         } catch (error) {
-          console.error('Error checking PRO status:', error);
-          setIsProfilePro(false);
+          console.error('Error fetching posts:', error);
         }
-
-        // Check Legend status for this profile (using the profile's npub)
-        let isLegend = false;
-        try {
-          nostrDebug('🔍 DEBUG: Checking Legend status for npub:', npub);
-          isLegend = await checkLegendStatus(npub);
-          nostrDebug('🔍 DEBUG: Legend status result:', isLegend);
-          setIsProfileLegend(isLegend);
-        } catch (error) {
-          console.error('Error checking Legend status:', error);
-          setIsProfileLegend(false);
-        }
-
-        // Fetch profile customizations (only for PRO/Legend users)
-        if (isPro || isLegend) {
-          try {
-            const bg = await loadProfileBackground(ndkToUse, pubkey);
-            if (bg) setProfileBackground(bg);
-          } catch (error) {
-            console.error('Error fetching profile customizations:', error);
-          }
-        }
-
-        // Show the profile now; posts fill in behind placeholder cards.
-        setLoading(false);
-        setPostsLoading(true);
-
-        // Check cache first for posts
-        const cachedPosts = getCachedPosts(pubkey);
-        if (cachedPosts && cachedPosts.length > 0) {
-          nostrDebug(`Profile: Using cached posts (${cachedPosts.length} items)`);
-          
-          // Convert cached posts to ProfilePost format
-          const profilePosts = cachedPosts.map(post => ({
-            id: post.id,
-            title: post.title,
-            summary: post.summary,
-            published_at: post.published_at,
-            image: post.image,
-            tags: post.tags,
-            dTag: post.dTag,
-            readingMinutes: readingMinutes(post.eventData?.content),
-            event: undefined // Don't create synthetic events for cached posts
-          })).sort((a, b) => b.published_at - a.published_at);
-          
-          setPosts(profilePosts);
-          
-          // Background fetch to refresh cache
-          setTimeout(async () => {
-            try {
-              await fetchAndCachePosts(ndkToUse, pubkey);
-            } catch (error) {
-              console.error('Error refreshing post cache:', error);
-            }
-          }, 100);
-        } else {
-          // Fetch posts from network if no cache available
-          try {
-            await fetchAndCachePosts(ndkToUse, pubkey);
-          } catch (error) {
-            console.error('Error fetching posts:', error);
-          }
-        }
-
-        setPostsLoading(false);
-
+        if (!cancelled) setPostsLoading(false);
       } catch (error) {
+        if (cancelled) return;
         console.error('Error loading profile:', error);
-        setError('Failed to load profile');
+        // A cached view stays usable if the refresh fails.
+        if (!cachedView) setError('Failed to load profile');
         setLoading(false);
         setPostsLoading(false);
       }
     };
 
     loadProfile();
+    return () => {
+      cancelled = true;
+    };
   }, [params.identifier, contextNdk, standaloneNdk]);
 
   if (loading) {

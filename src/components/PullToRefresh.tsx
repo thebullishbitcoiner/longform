@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowPathIcon } from '@heroicons/react/24/outline';
 import { useStandalone } from '@/hooks/useStandalone';
+import { useAppRefresh } from '@/contexts/AppRefreshContext';
 import './PullToRefresh.css';
 
 /** How far (px, after resistance) the page must be pulled to trigger a refresh. */
@@ -26,11 +27,12 @@ function insideScrolledElement(target: EventTarget | null): boolean {
  * Pull-to-refresh for the installed app (PWA). Browsers' own pull-to-refresh
  * isn't available in standalone mode, so without this the only way to reload
  * was to close the app. Pulling down from the top of the page past the
- * threshold reloads; sideways swipes and touches in scrolled panels or open
- * modals are left alone.
+ * threshold refreshes the page's data; sideways swipes and touches in
+ * scrolled panels or open modals are left alone.
  */
 export default function PullToRefresh() {
   const standalone = useStandalone();
+  const { refresh } = useAppRefresh();
   const [pull, setPull] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const gesture = useRef<{ startX: number; startY: number; active: boolean; decided: boolean } | null>(null);
@@ -84,8 +86,12 @@ export default function PullToRefresh() {
       if (pullRef.current >= THRESHOLD) {
         setRefreshing(true);
         setPullBoth(THRESHOLD);
-        // Let the spinner render before reloading.
-        setTimeout(() => window.location.reload(), 150);
+        // Soft refresh: the page refetches without reloading the app (so no
+        // login check); a full reload only happens when a new version is out.
+        void refresh().finally(() => {
+          setRefreshing(false);
+          setPullBoth(0);
+        });
       } else {
         setPullBoth(0);
       }
@@ -101,7 +107,7 @@ export default function PullToRefresh() {
       window.removeEventListener('touchend', onEnd);
       window.removeEventListener('touchcancel', onEnd);
     };
-  }, [standalone, refreshing]);
+  }, [standalone, refreshing, refresh]);
 
   if (!standalone || (pull === 0 && !refreshing)) return null;
 

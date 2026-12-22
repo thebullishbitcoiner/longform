@@ -8,6 +8,7 @@ import { PlatformStatusProvider } from "@/contexts/PlatformStatusContext";
 import { GlobalErrorHandler } from "@/components/GlobalErrorHandler";
 import PullToRefresh from "@/components/PullToRefresh";
 import TabBar from "@/components/TabBar";
+import { AppRefreshProvider, RefreshBoundary } from "@/contexts/AppRefreshContext";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"] });
@@ -54,10 +55,11 @@ export default function RootLayout({
         <NostrProvider>
           <PlatformStatusProvider>
             <BlogProvider>
+              <AppRefreshProvider>
               <GlobalErrorHandler />
               <PullToRefresh />
               <Header />
-              {children}
+              <RefreshBoundary>{children}</RefreshBoundary>
               <TabBar />
               <Toaster
               containerClassName="app-toaster"
@@ -82,6 +84,7 @@ export default function RootLayout({
                 },
               }}
             />
+              </AppRefreshProvider>
             </BlogProvider>
           </PlatformStatusProvider>
         </NostrProvider>

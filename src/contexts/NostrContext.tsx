@@ -69,10 +69,24 @@ const initializeNDK = async (targetNDK: NDK, targetSignature: string): Promise<v
         setTimeout(() => reject(new Error('Connection timeout')), CONNECT_TIMEOUT_MS);
       });
 
-      await Promise.race([
-        targetNDK.connect(),
-        timeoutPromise
-      ]);
+      // NDK's connect() only resolves once *every* relay is connected, so one
+      // slow or dead relay held the whole app (and every refresh) for the full
+      // timeout. One connected relay is enough to start; the rest keep
+      // connecting in the background and join subscriptions as they come up.
+      const firstRelayConnected = new Promise<void>((resolve) => {
+        if (targetNDK.pool.connectedRelays().length > 0) {
+          resolve();
+          return;
+        }
+        const onConnect = () => {
+          targetNDK.pool.off('relay:connect', onConnect);
+          resolve();
+        };
+        targetNDK.pool.on('relay:connect', onConnect);
+      });
+      targetNDK.connect().catch((error) => console.warn('NDK: connect error', error));
+
+      await Promise.race([firstRelayConnected, timeoutPromise]);
       
       nostrDebug('NDK: Connected to relays');
 
@@ -201,38 +215,62 @@ export function NostrProvider({ children }: NostrProviderProps) {
     currentUserRef.current = currentUser;
   }, [currentUser]);
 
-  const applyRelayPreferences = useCallback(async (pubkey: string, signer?: AppSigner): Promise<NDK> => {
-    let fromNetwork: string[] = [];
+  /** Connect to the defaults plus the user's relays (and authenticate only to theirs). */
+  const connectUserRelays = useCallback(async (userRelays: string[], signer?: AppSigner): Promise<NDK> => {
+    // NIP-42: only the user's own relays get authenticated to.
+    setAuthRelays(userRelays);
+    const mergedRelays = uniqueRelays([...DEFAULT_RELAYS, ...userRelays]);
+    const { ndk: mergedNDK, signature, changed } = swapNDK(mergedRelays, signer);
+    ndkRef.current = mergedNDK;
+    relaySignatureRef.current = signature;
+    if (changed) {
+      setNdk(mergedNDK);
+      await initializeNDK(mergedNDK, signature);
+    }
+    return mergedNDK;
+  }, []);
 
+  /** The user's NIP-65 relays from the network, or null if the lookup failed. */
+  const lookupUserRelays = useCallback(async (pubkey: string): Promise<string[] | null> => {
     try {
       // Bounded: an unresponsive relay must never be able to block login entirely.
       const timeout = new Promise<never>((_, reject) => {
         setTimeout(() => reject(new Error('NIP-65 relay list lookup timed out')), 5000);
       });
       const relayList = await Promise.race([getRelayListForUser(pubkey, ndkRef.current), timeout]);
-      fromNetwork = relayList.bothRelayUrls;
-      // NIP-42: only the user's own relays get authenticated to.
-      setAuthRelays(fromNetwork);
+      return relayList.bothRelayUrls;
     } catch (error) {
       console.warn('NDK: Failed to load NIP-65 relay list from network:', error);
+      return null;
     }
-
-    const mergedRelays = uniqueRelays([
-      ...DEFAULT_RELAYS,
-      ...fromNetwork,
-    ]);
-
-    const { ndk: mergedNDK, signature, changed } = swapNDK(mergedRelays, signer);
-    ndkRef.current = mergedNDK;
-    relaySignatureRef.current = signature;
-
-    if (changed) {
-      setNdk(mergedNDK);
-      await initializeNDK(mergedNDK, signature);
-    }
-
-    return mergedNDK;
   }, []);
+
+  const applyRelayPreferences = useCallback(async (pubkey: string, signer?: AppSigner): Promise<NDK> => {
+    const saved = loadSession();
+    const savedRelays = saved?.pubkey === pubkey ? saved.relays : undefined;
+
+    if (savedRelays && savedRelays.length > 0) {
+      // Use the relay list saved with the session right away (no network
+      // round trip on refresh), then check for changes in the background.
+      const effective = await connectUserRelays(savedRelays, signer);
+      void lookupUserRelays(pubkey).then((fresh) => {
+        if (!fresh || fresh.length === 0) return;
+        const stored = loadSession();
+        if (stored?.pubkey === pubkey) saveSession({ ...stored, relays: fresh });
+        if (relaySignature(fresh) !== relaySignature(savedRelays)) {
+          void connectUserRelays(fresh, ndkRef.current.signer as AppSigner | undefined);
+        }
+      });
+      return effective;
+    }
+
+    const fromNetwork = (await lookupUserRelays(pubkey)) ?? [];
+    if (fromNetwork.length > 0) {
+      const stored = loadSession();
+      if (stored?.pubkey === pubkey) saveSession({ ...stored, relays: fromNetwork });
+    }
+    return connectUserRelays(fromNetwork, signer);
+  }, [connectUserRelays, lookupUserRelays]);
 
   /** Refresh the profile in the background and keep the cached copy current. */
   const refreshProfile = useCallback(async (pubkey: string, generation: number) => {

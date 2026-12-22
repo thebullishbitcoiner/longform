@@ -6,6 +6,7 @@ import { APP_VERSION } from '../config/version';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useNostr } from '@/contexts/NostrContext';
+import { useAppRefresh } from '@/contexts/AppRefreshContext';
 import Image from 'next/image';
 import './Header.css';
 
@@ -59,6 +60,7 @@ const Header: React.FC = () => {
   const { isAuthenticated, currentUser, logout } = useNostr();
   const router = useRouter();
   const pathname = usePathname() ?? '/';
+  const { refresh } = useAppRefresh();
 
   useEffect(() => {
     setMounted(true);
@@ -80,7 +82,7 @@ const Header: React.FC = () => {
 
   const handleRefresh = () => {
     setIsMenuOpen(false);
-    window.location.reload();
+    void refresh();
   };
 
   const handleLinkClick = () => {

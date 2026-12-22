@@ -25,6 +25,8 @@ export type StoredSession = {
    * approves, and logging out discards it.
    */
   nip46?: Nip46SessionData;
+  /** The user's NIP-65 relays, so a refresh can connect without looking them up first. */
+  relays?: string[];
   profile?: SessionProfile;
   savedAt: number;
 };
